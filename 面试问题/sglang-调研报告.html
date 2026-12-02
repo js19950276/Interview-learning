@@ -1,0 +1,848 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SGLang 调研报告：为什么它成了模型服务的主流引擎</title>
+<style>
+  :root {
+    --bg: #f3efe6;
+    --paper: #fbf8f2;
+    --ink: #1c1915;
+    --muted: #5e584e;
+    --faint: #8a8276;
+    --line: #e3dcd0;
+    --line-strong: #cfc6b6;
+    --accent: #9d341f;
+    --accent-soft: #f6e6df;
+    --green: #1d4a38;
+    --green-soft: #e5f0ea;
+    --blue: #1d3d5c;
+    --blue-soft: #e6eef6;
+    --amber: #8a5a12;
+    --amber-soft: #f8efd8;
+    --code: #241f1a;
+    --shadow: 0 1px 0 rgba(28, 25, 21, 0.04);
+    --serif: "Iowan Old Style", Palatino, "Palatino Linotype", "Songti SC", "Source Han Serif SC", serif;
+    --sans: "Avenir Next", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+    --mono: "SF Mono", "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+    --max: 1080px;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background:
+      radial-gradient(1200px 500px at 10% -10%, #efe4d4 0%, transparent 55%),
+      var(--bg);
+    color: var(--ink);
+    font-family: var(--sans);
+    font-size: 17px;
+    line-height: 1.7;
+  }
+  a { color: var(--accent); text-decoration-thickness: 1px; text-underline-offset: 3px; }
+  a:hover { color: #6e2415; }
+  .wrap { max-width: var(--max); margin: 0 auto; padding: 0 28px 96px; }
+  header.hero {
+    padding: 56px 0 28px;
+    border-bottom: 1px solid var(--line-strong);
+  }
+  .kicker {
+    font-family: var(--mono);
+    font-size: 12px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin: 0 0 14px;
+  }
+  h1 {
+    font-family: var(--serif);
+    font-weight: 560;
+    font-size: clamp(36px, 5vw, 56px);
+    line-height: 1.12;
+    letter-spacing: -0.02em;
+    margin: 0 0 18px;
+  }
+  .lede {
+    font-size: 19px;
+    color: var(--muted);
+    max-width: 760px;
+    margin: 0 0 22px;
+  }
+  .meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 18px;
+    color: var(--faint);
+    font-size: 13px;
+    font-family: var(--mono);
+  }
+  nav.toc {
+    margin: 28px 0 8px;
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 18px 20px 8px;
+    box-shadow: var(--shadow);
+  }
+  nav.toc strong {
+    display: block;
+    font-size: 12px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--faint);
+    margin-bottom: 8px;
+  }
+  nav.toc ol {
+    margin: 0;
+    padding: 0 0 8px 18px;
+    columns: 2;
+    column-gap: 32px;
+  }
+  nav.toc li { margin: 4px 0; break-inside: avoid; }
+  nav.toc a { color: var(--ink); text-decoration: none; font-size: 14.5px; }
+  nav.toc a:hover { color: var(--accent); }
+  section { padding: 36px 0 8px; }
+  h2 {
+    font-family: var(--serif);
+    font-size: 30px;
+    font-weight: 560;
+    letter-spacing: -0.02em;
+    margin: 0 0 14px;
+    padding-top: 12px;
+  }
+  h3 {
+    font-family: var(--serif);
+    font-size: 22px;
+    font-weight: 560;
+    margin: 28px 0 8px;
+  }
+  h4 { font-size: 16px; margin: 20px 0 6px; }
+  p { margin: 0 0 14px; }
+  ul, ol { margin: 0 0 14px; padding-left: 1.25em; }
+  li { margin: 4px 0; }
+  .callout {
+    border-left: 3px solid var(--accent);
+    background: var(--accent-soft);
+    padding: 14px 16px;
+    border-radius: 0 12px 12px 0;
+    margin: 16px 0 18px;
+  }
+  .callout.green { border-color: var(--green); background: var(--green-soft); }
+  .callout.blue { border-color: var(--blue); background: var(--blue-soft); }
+  .callout.amber { border-color: var(--amber); background: var(--amber-soft); }
+  .callout p:last-child { margin-bottom: 0; }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+    margin: 16px 0 20px;
+  }
+  .card {
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 14px 14px 12px;
+    box-shadow: var(--shadow);
+  }
+  .card .n {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--accent);
+    letter-spacing: 0.08em;
+  }
+  .card h3 { margin: 4px 0 6px; font-size: 18px; }
+  .card p { margin: 0; color: var(--muted); font-size: 14.5px; }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 12px 0 20px;
+    font-size: 14.5px;
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    overflow: hidden;
+  }
+  th, td {
+    text-align: left;
+    vertical-align: top;
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--line);
+  }
+  th {
+    background: #f6f1e7;
+    font-weight: 620;
+    font-size: 13px;
+    letter-spacing: 0.02em;
+  }
+  tr:last-child td { border-bottom: 0; }
+  code, .mono { font-family: var(--mono); font-size: 0.88em; }
+  pre {
+    background: var(--code);
+    color: #f4efe6;
+    padding: 14px 16px;
+    border-radius: 12px;
+    overflow-x: auto;
+    font-family: var(--mono);
+    font-size: 13px;
+    line-height: 1.55;
+    margin: 10px 0 18px;
+  }
+  pre code { color: inherit; font-size: inherit; }
+  figure {
+    margin: 16px 0 20px;
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 16px;
+    overflow-x: auto;
+  }
+  figcaption {
+    color: var(--muted);
+    font-size: 13.5px;
+    margin-top: 8px;
+  }
+  .src {
+    color: var(--faint);
+    font-size: 13px;
+  }
+  sup a { text-decoration: none; color: var(--accent); font-family: var(--mono); font-size: 11px; }
+  .refs li { margin: 8px 0; font-size: 14.5px; }
+  .pill {
+    display: inline-block;
+    border: 1px solid var(--line-strong);
+    border-radius: 999px;
+    padding: 1px 8px;
+    font-size: 12px;
+    color: var(--muted);
+    background: #fff;
+  }
+  footer {
+    margin-top: 48px;
+    padding-top: 18px;
+    border-top: 1px solid var(--line-strong);
+    color: var(--faint);
+    font-size: 13px;
+  }
+  @media (max-width: 800px) {
+    nav.toc ol, .grid { columns: 1; grid-template-columns: 1fr; }
+    .wrap { padding: 0 16px 64px; }
+    body { font-size: 16px; }
+  }
+  @media print {
+    body { background: white; }
+    nav.toc { break-after: page; }
+    a { color: inherit; }
+    pre, figure, table { break-inside: avoid; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="hero">
+  <p class="kicker">Interview notes · Inference systems · 2026-11-20</p>
+  <h1>SGLang 为什么成了模型服务的主流引擎</h1>
+  <p class="lede">一份面向实现的调研。它从一篇关于“结构化语言模型程序”的论文，长成了今天跑在数十万 GPU 上的开源推理栈：RadixAttention、重叠调度、层级 KV、PD 分离，以及面向 DeepSeek 一类混合架构的内核。</p>
+  <div class="meta">
+    <span>仓库 sgl-project/sglang</span>
+    <span>Apache-2.0</span>
+    <span>约 39.0k stars · 10.6k forks · 2.3 万次提交</span>
+    <span>宿主 LMSYS · 商业公司 RadixArk</span>
+  </div>
+</header>
+
+<nav class="toc">
+  <strong>目录</strong>
+  <ol>
+    <li><a href="#conclusion">先说结论</a></li>
+    <li><a href="#what">它是什么</a></li>
+    <li><a href="#why">为什么现在被广泛采用</a></li>
+    <li><a href="#good">好在哪里</a></li>
+    <li><a href="#map">优化地图</a></li>
+    <li><a href="#path">一次请求怎么走完</a></li>
+    <li><a href="#radix">RadixAttention 怎么实现</a></li>
+    <li><a href="#sched">调度：连续批、分块、重叠</a></li>
+    <li><a href="#kernel">图捕获、注意力后端、低延迟核</a></li>
+    <li><a href="#grammar">结构化输出</a></li>
+    <li><a href="#spec">投机解码</a></li>
+    <li><a href="#pd">PD / EPD 分离</a></li>
+    <li><a href="#hicache">HiCache 与混合状态</a></li>
+    <li><a href="#parallel">并行、MoE、量化</a></li>
+    <li><a href="#router">缓存感知路由</a></li>
+    <li><a href="#choose">和 vLLM、TensorRT-LLM 怎么选</a></li>
+    <li><a href="#numbers">数字怎么读</a></li>
+    <li><a href="#code">代码地图</a></li>
+    <li><a href="#talk">面试里怎么讲</a></li>
+    <li><a href="#refs">来源</a></li>
+  </ol>
+</nav>
+
+<section id="conclusion">
+  <h2>1. 先说结论</h2>
+  <div class="callout">
+    <p>2026 年 11 月，开源在线推理收敛成两套主力引擎：<strong>vLLM</strong> 覆盖面更广、社区更大；<strong>SGLang</strong> 在前缀很重的 Agent / 多轮 / RAG，以及 DeepSeek、Qwen、GLM、Kimi 这类前沿模型的首日支持和大规模部署上，被很多生产团队选成默认。NVIDIA 上把单模型压到极限时，TensorRT-LLM 仍然常常更快。Hugging Face 的 TGI 已转入维护，官方建议新项目改用 vLLM、SGLang、llama.cpp 或 MLX。</p>
+  </div>
+  <p>所以“市面上的模型服务都在用 SGLang”这句话过满。更准确的说法是：<strong>流量形态变了，SGLang 从 2023 年就按这个形态设计，2025–2026 年又把系统补全到能上生产。</strong></p>
+  <p>流量形态的变化是三件事叠在一起。</p>
+  <ul>
+    <li>请求不再是一次性聊天。Agent 每一跳都重发同一段系统提示、工具定义和长历史，前缀计算变成账单上最大的一块。</li>
+    <li>输出必须是 JSON、工具调用或语法约束，不能靠生成完再解析重试。</li>
+    <li>模型本身变了：MLA、MoE、滑动窗口、线性注意力和 SSM 混在一个权重里，KV 不再是一种张量。</li>
+  </ul>
+  <p>SGLang 的回答分别是 RadixAttention、XGrammar，以及统一基数缓存加一整套注意力后端。外围再补上零开销调度、CUDA Graph、投机解码、PD 分离、层级缓存和 Rust 路由器。它卖的不是某一个核，而是这条从 API 到 GPU 的整条链路还能在新模型发布当天接上。</p>
+</section>
+
+<section id="what">
+  <h2>2. 它是什么</h2>
+  <p>SGLang 最早是一篇系统论文：<em>SGLang: Efficient Execution of Structured Language Model Programs</em>，arXiv:2312.07104，2023 年 12 月提交，2024 年 6 月修订，同年作为 NeurIPS 2024 主会论文收入 Advances in Neural Information Processing Systems 37。<sup><a href="#r1">1</a></sup><sup><a href="#r33">33</a></sup> 作者分布在 UC Berkeley、斯坦福、上海交大和德州农工，Ion Stoica 与 Joseph E. Gonzalez 在伯克利一侧。LMSYS 在 2024 年 1 月 17 日公开介绍了项目和仓库。<sup><a href="#r34">34</a></sup></p>
+  <p>论文里的 SGLang 是两层。</p>
+  <ul>
+    <li><strong>前端语言。</strong> 嵌在 Python 里的一组原语：<code>gen</code>、<code>select</code>、<code>extend</code>、<code>fork</code>、<code>join</code>，以及用正则约束输出。解释器把 prompt 当成异步流，原语丢进流里，Python 继续往下跑，取值时才同步。这是为了写多调用程序：思维树、ReAct、少样本、JSON、RAG。</li>
+    <li><strong>运行时 SRT（SGLang Runtime）。</strong> 真正跑开源权重。两件当时别人没做成的事：用基数树自动复用 KV；用压缩有限状态机一次解码语法里的固定片段。</li>
+  </ul>
+  <p>到 2026 年 11 月，仓库自述已经换成生产引擎的口径：面向大语言、视觉语言和扩散模型的开源推理框架，针对 Agent 负载、大规模服务和强化学习 rollout 优化。扩散引擎 SGLang Diffusion 就在同一个包里。生态上还挂着 SpecForge（训草稿模型）、Miles（RL 后训练）、以及 llm-d、Ray Serve、NVIDIA Dynamo 这些编排层。<sup><a href="#r2">2</a></sup></p>
+  <p>治理上也拆成了两家。</p>
+  <ul>
+    <li><strong>LMSYS</strong> 继续以非营利组织托管开源项目。RadixArk 是维护者之一，托管权没有从 LMSYS 移交出去。2026 年 11 月 12 日的 SGLang Summit 上，LMSYS 发起 SGLang Consortium，创始成员是 NVIDIA、AMD、Intel、Google、Meta、Thinking Machines Lab、Cloudflare、Modal 和 RadixArk。维护者保留代码接受权，项目保持开放。<sup><a href="#r3">3</a></sup></li>
+    <li><strong>RadixArk</strong> 是商业公司。TechCrunch 在 2026 年 1 月报道它从伯克利 Ion Stoica 实验室的 SGLang 项目拆出，Ying Sheng（论文作者之一，前 xAI）任 CEO。公司在 2026 年 5 月 5 日宣布 1 亿美元种子轮，投后估值 4 亿美元，Accel 领投、Spark Capital 联合领投。<sup><a href="#r4">4</a></sup><sup><a href="#r5">5</a></sup></li>
+  </ul>
+  <p>同一周的峰会还宣布了 SGLang v1.0 和 Miles v0.2。官网在 11 月 2 日的发行说明里，最近一个编号版本仍是 v0.5.23（1007 个 PR，257 位贡献者）。读版本号时以仓库 release 为准，峰会宣布和 tag 落地之间会有时间差。<sup><a href="#r6">6</a></sup><sup><a href="#r7">7</a></sup></p>
+</section>
+
+<section id="why">
+  <h2>3. 为什么现在被广泛采用</h2>
+  <p>采用不是因为某一张跑分永远第一。生产团队换引擎，通常是下面六件事同时成立。</p>
+
+  <h3>3.1 工作负载终于和论文假设对齐</h3>
+  <p>2023 年的论文把目标定在“多次调用、共享前缀、结构化输入输出”。当时主流服务还是单轮聊天，vLLM 的 PagedAttention 解决的是另一件事：并发请求把 KV 显存放碎。前缀复用是锦上添花。</p>
+  <p>2025 年以后，系统提示、工具 schema、检索上下文、多轮历史和自我一致性采样变成默认流量。同一段 2K 到 32K token 的前缀会被成百上千个请求重复 prefill。RadixAttention 把这段计算从“每次都做”变成“命中就跳过”。AWS 的一篇实测（SGLang 0.5.14，单卡 A10G，DeepSeek-R1-Distill 1.5B/7B）里，2K 词共享前缀命中后首 token 延迟下降 87%–90%，8K 词前缀最高约 96.5%。这是命中相对未命中，不是相对 vLLM。<sup><a href="#r8">8</a></sup></p>
+
+  <h3>3.2 它是完整的服务系统，不只是一包核</h3>
+  <p>2026 年 10 月 DeepSeek 开源了自己的推理引擎 DeepInfer。LMSYS 用 DeepInfer 自己的基准在同样硬件上对比：4×GB300 / 4×B300 上 prefill 吞吐最高到对方的 1.04 倍，64×GB300 上 decode 步长最多短 7.4%，其余点在 1% 以内。真正拉开的是系统层。DeepInfer 的 README 写明发布版不含 API 服务、KV 缓存系统、PD 分离和副本间负载均衡；这些 SGLang 都有。DeepSeek 的核（FlashMLA、DeepGEMM、DeepEP、Mega 系列、DSpark 投机解码）已经进了 SGLang main。<sup><a href="#r9">9</a></sup></p>
+  <p>生产要的是：OpenAI 兼容接口、流式输出、工具调用解析、指标、请求追踪、权重热更新、多机路由。SGLang 把这些和核放在一个进程模型里。</p>
+
+  <h3>3.3 前沿模型的首日支持</h3>
+  <p>仓库话题里直接写着 DeepSeek、Qwen、GLM、gpt-oss、MiniMax。SemiAnalysis 的 InferenceMAX 把 SGLang 选成在 NVIDIA 和 AMD 上跑 DeepSeek 的默认引擎。2025 年 10 月 LMSYS 与 NVIDIA 的联合文章里，GB200 NVL72 上 DeepSeek-R1 达到每 GPU 约 2.6 万输入 token/s、1.3 万输出 token/s，相对 Hopper 最高约 4 倍，数字来自双方联合测试。<sup><a href="#r10">10</a></sup></p>
+  <p>2026 年 11 月，Kimi K3.1 在 GB300 NVL72 上首日就有曲线：低并发 420+ tok/s/用户，高并发 3.1 万+ tok/s/GPU，并带上 megakernel。这类“模型发布当天就能按 cookbook 拉起来”的能力，比纸面峰值更能决定框架选型。<sup><a href="#r11">11</a></sup></p>
+
+  <h3>3.4 硬件厂商自己在往里送优化</h3>
+  <p>LMSYS 引用 Deloitte 的判断：2026 年推理约占全部 AI 算力的三分之二，2025 年大约一半。引擎决定这些算力换成多少 token。于是 NVIDIA、AMD、Intel、Google 都把人和核送进上游，而不是只维护一个私有 fork。<sup><a href="#r3">3</a></sup></p>
+  <p>README 列出的在树平台：NVIDIA（B200/B300/GB200/GB300、Hopper、A100、消费卡、DGX Spark、Jetson）、AMD Instinct MI300X 到 MI355X、Google TPU v6e/v7（PyTorch 路径和 JAX 路径）、Intel GPU 与 Xeon、Apple Silicon、华为昇腾、摩尔线程。进行中的还有 AWS Trainium、平头哥 PPU、寒武纪 MLU 等。2026 年 11 月峰会宣布 SGLang-Neuron 0.1 公开预览，把服务栈接到 Trainium。<sup><a href="#r2">2</a></sup><sup><a href="#r6">6</a></sup></p>
+  <p>对企业采购更直接的一步发生在 2026 年 11 月 13 日：SGLang 成为 NVIDIA NIM Certified 微服务的引擎。NIM 在外面再包一层已验证容器、模型与 GPU 的配置，以及 NVIDIA AI Enterprise 的安全维护。<sup><a href="#r12">12</a></sup></p>
+
+  <h3>3.5 有名有姓的生产部署</h3>
+  <p>不同来源口径不同，这里分开写。</p>
+  <ul>
+    <li>LMSYS，2026-11-12：SGLang 跑在数十万 GPU 上，生产用户包括 Meta、Microsoft、Google、Amazon、Thinking Machines Lab、Cloudflare、Reflection、Modal。<sup><a href="#r3">3</a></sup></li>
+    <li>峰会回顾，2026-11-17：采用方到 332 家。Meta 用它服务 Muse App、Muse Code、Model API、Meta 系应用，以及图像和视频负载，并称相对自己先前的推理方案节省超过 2 倍 GPU。这个 2 倍没有指明对照的是哪一个引擎。现场讲生产经验的还有 Modal、Cloudflare、Crusoe、Fireworks、Baseten、DigitalOcean 和 LinkedIn。<sup><a href="#r6">6</a></sup></li>
+    <li>仓库里一份较早的 README 写过“每天数万亿 token、40 万张以上 GPU”，并点名 xAI、Cursor、各大云和多所高校。当前 main 的 README 正文改成指向一张采用方 logo 图，不再逐条列公司。GPU 数量以 LMSYS 2026 年 11 月公告里的“数十万”为准。<sup><a href="#r2">2</a></sup><sup><a href="#r3">3</a></sup></li>
+    <li>RadixArk 自己的融资博客，2026-05-05：称每天为 Google、Microsoft、NVIDIA、Oracle、AMD、LinkedIn、xAI、Thinking Machines Lab、humans&amp; 等提供数万亿 token。这是公司声明。<sup><a href="#r5">5</a></sup></li>
+    <li>TechCrunch，2026-01-21：点名 xAI 和 Cursor 在用 SGLang，语境是加速模型训练相关的推理。<sup><a href="#r4">4</a></sup></li>
+  </ul>
+
+  <h3>3.6 许可证和迭代速度</h3>
+  <p>Apache-2.0，Python 为主，改调度器和缓存不需要先过一套编译器。v0.5.23 一个版本就合进一千个 PR。TensorRT-LLM 的引擎要按模型、GPU、精度预先编译，峰值往往更高，改一次权重或换一种并行的成本也更高。团队要“今天接上新模型、明天调路由”，会偏向 SGLang 或 vLLM。</p>
+</section>
+
+<section id="good">
+  <h2>4. 好在哪里</h2>
+  <div class="grid">
+    <div class="card">
+      <div class="n">01</div>
+      <h3>前缀是一等公民</h3>
+      <p>系统提示、工具定义、少样本、多轮历史、思维树的公共路径，都自动进同一棵基数树。调用方不用自己做 cache key。</p>
+    </div>
+    <div class="card">
+      <div class="n">02</div>
+      <h3>调度把 GPU 气泡吃掉</h3>
+      <p>CPU 上的匹配、分配、组 batch 与 GPU 前向重叠。解码步只有几毫秒时，零点几毫秒的调度也是两位数的占比。</p>
+    </div>
+    <div class="card">
+      <div class="n">03</div>
+      <h3>语法约束进采样</h3>
+      <p>JSON、正则、EBNF 编译成状态机，采样前打 bitmask。工具调用用 structural tag，不靠生成后再解析。</p>
+    </div>
+    <div class="card">
+      <div class="n">04</div>
+      <h3>混合模型一种缓存</h3>
+      <p>全注意力 KV、滑动窗口 KV、Mamba/线性注意力状态进同一棵树，显存用一个 arena，按需求切，而不是启动时写死比例。</p>
+    </div>
+    <div class="card">
+      <div class="n">05</div>
+      <h3>能拆开部署</h3>
+      <p>Prefill 吃算力，Decode 吃显存带宽。两者拆池，用 Mooncake 或 NIXL 传 KV。多模态再把视觉编码拆成第三层。</p>
+    </div>
+    <div class="card">
+      <div class="n">06</div>
+      <h3>同一套接口多硬件</h3>
+      <p>调度和缓存在上面，注意力和 MoE 核在可替换后端里。Hopper 走 FA3，Blackwell 走 TRT-LLM 核，MLA 走 FlashMLA。</p>
+    </div>
+  </div>
+  <p>这些好处有明确的失效条件。每个请求的 prompt 都独一无二时，基数树几乎不命中，SGLang 和调好的 vLLM 会很接近。第三方评测也经常给出这种结果：JarvisLabs 在一组 Qwen 服务测试里把 vLLM 当成更均衡的默认，SGLang 在其中两次长 prompt 解码延迟上更低，但首 token 更慢。<sup><a href="#r13">13</a></sup> 选型要看前缀命中率，不看框架名字。</p>
+</section>
+
+<section id="map">
+  <h2>5. 优化地图</h2>
+  <p>把 SGLang 想成四层。上面三层决定“少算多少”，最下面一层决定“剩下的算得多快”。</p>
+  <table>
+    <thead>
+      <tr><th>层</th><th>解决的浪费</th><th>机制</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>跨请求</td><td>相同前缀反复 prefill</td><td>RadixAttention、会话缓存、缓存感知路由、HiCache L2/L3</td></tr>
+      <tr><td>请求内调度</td><td>GPU 等 CPU；长 prefill 堵住 decode</td><td>连续批处理、chunked prefill、overlap scheduler</td></tr>
+      <tr><td>单步执行</td><td>kernel 启动、小 GEMM、解码访存</td><td>CUDA Graph、Breakable CUDA Graph、megakernel、FP8/FP4</td></tr>
+      <tr><td>解码算法</td><td>自回归一次只出一个 token</td><td>EAGLE / EAGLE3 / MTP / n-gram 投机解码；语法的多 token 跳跃</td></tr>
+      <tr><td>集群</td><td>prefill 与 decode 互相拖累；专家通信</td><td>PD/EPD 分离、专家并行、MLA 的 DP attention、CP</td></tr>
+    </tbody>
+  </table>
+  <figure>
+    <svg viewBox="0 0 920 250" width="100%" role="img" aria-label="SGLang 优化分层">
+      <rect x="20" y="20" width="880" height="42" rx="8" fill="#f6e6df" stroke="#9d341f"/>
+      <text x="40" y="46" font-family="ui-sans-serif,sans-serif" font-size="15" fill="#1c1915">集群：缓存感知路由 · PD / EPD 分离 · 专家并行 · 多副本</text>
+      <rect x="20" y="74" width="880" height="42" rx="8" fill="#e6eef6" stroke="#1d3d5c"/>
+      <text x="40" y="100" font-family="ui-sans-serif,sans-serif" font-size="15" fill="#1c1915">请求：Radix 树最长前缀 · 连续批 · 分块 prefill · 重叠调度</text>
+      <rect x="20" y="128" width="880" height="42" rx="8" fill="#e5f0ea" stroke="#1d4a38"/>
+      <text x="40" y="154" font-family="ui-sans-serif,sans-serif" font-size="15" fill="#1c1915">步：CUDA Graph / BCG · 采样与语法 bitmask · 投机验证</text>
+      <rect x="20" y="182" width="880" height="42" rx="8" fill="#f8efd8" stroke="#8a5a12"/>
+      <text x="40" y="208" font-family="ui-sans-serif,sans-serif" font-size="15" fill="#1c1915">核：FA3 / FA4 / FlashInfer / FlashMLA / Triton / DeepGEMM / DeepEP</text>
+    </svg>
+    <figcaption>上面决定少做多少计算，下面决定剩下的计算在这张 GPU 上有多满。</figcaption>
+  </figure>
+</section>
+
+<section id="path">
+  <h2>6. 一次请求怎么走完</h2>
+  <p>生产路径是 OpenAI 兼容的 HTTP，不是论文里的 <code>sgl.function</code>。前端语言还在，多数线上流量不经过它。SRT 的 <code>Engine</code> 由三部分组成，经 ZMQ 相连：主进程里的 HTTP 服务和 TokenizerManager，一个 Scheduler 子进程，一个 DetokenizerManager 子进程。分词请求从 tokenizer 用 PUSH 套接字送给调度器；调度器输出 token id，detokenizer 增量解码后再推回文本。<sup><a href="#r35">35</a></sup></p>
+  <figure>
+    <svg viewBox="0 0 920 420" width="100%" role="img" aria-label="请求路径">
+      <defs>
+        <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M 0 0 L 10 5 L 0 10 z" fill="#9d341f"/>
+        </marker>
+      </defs>
+      <rect x="330" y="16" width="260" height="48" rx="10" fill="#fff" stroke="#cfc6b6"/>
+      <text x="460" y="46" text-anchor="middle" font-size="15" font-family="ui-sans-serif,sans-serif">HTTP / OpenAI API</text>
+      <line x1="460" y1="64" x2="460" y2="92" stroke="#9d341f" marker-end="url(#arr)"/>
+      <rect x="250" y="96" width="420" height="58" rx="10" fill="#f6e6df" stroke="#9d341f"/>
+      <text x="460" y="120" text-anchor="middle" font-size="15" font-family="ui-sans-serif,sans-serif">TokenizerManager</text>
+      <text x="460" y="140" text-anchor="middle" font-size="12" fill="#5e584e" font-family="ui-sans-serif,sans-serif">主进程：分词、chat template、语法编译；文本由 detokenizer 子进程送回</text>
+      <line x1="460" y1="154" x2="460" y2="182" stroke="#9d341f" marker-end="url(#arr)"/>
+      <rect x="180" y="186" width="560" height="72" rx="10" fill="#e6eef6" stroke="#1d3d5c"/>
+      <text x="460" y="214" text-anchor="middle" font-size="15" font-family="ui-sans-serif,sans-serif">Scheduler 子进程</text>
+      <text x="460" y="236" text-anchor="middle" font-size="12" fill="#5e584e" font-family="ui-sans-serif,sans-serif">最长前缀匹配 · 页分配 · 准入 · prefill/decode/chunk · overlap</text>
+      <line x1="460" y1="258" x2="460" y2="286" stroke="#9d341f" marker-end="url(#arr)"/>
+      <rect x="140" y="290" width="640" height="72" rx="10" fill="#e5f0ea" stroke="#1d4a38"/>
+      <text x="460" y="318" text-anchor="middle" font-size="15" font-family="ui-sans-serif,sans-serif">TpModelWorker / 注意力后端 / Sampler</text>
+      <text x="460" y="340" text-anchor="middle" font-size="12" fill="#5e584e" font-family="ui-sans-serif,sans-serif">RadixAttention forward · MoE · CUDA Graph 回放 · logit mask 后采样</text>
+      <line x1="300" y1="326" x2="120" y2="326" stroke="#1d4a38"/>
+      <rect x="20" y="300" width="100" height="52" rx="8" fill="#fff" stroke="#1d4a38"/>
+      <text x="70" y="330" text-anchor="middle" font-size="12" font-family="ui-sans-serif,sans-serif">GPU KV</text>
+      <text x="70" y="346" text-anchor="middle" font-size="11" fill="#5e584e" font-family="ui-sans-serif,sans-serif">分页池</text>
+    </svg>
+    <figcaption>树的拓扑在 CPU。KV 张量在 GPU 的页池里。匹配、插入、驱逐是 CPU 元数据操作，所以它们必须和 GPU 重叠，否则每步都会露出气泡。</figcaption>
+  </figure>
+  <p>文档里能对上号的文件包括 <code>python/sglang/srt/entrypoints/http_server.py</code>、<code>managers/scheduler.py</code>、<code>managers/tokenizer_control_mixin.py</code>、<code>mem_cache/unified_radix_cache.py</code>、<code>managers/cache_controller.py</code>、<code>layers/radix_attention.py</code>。HiCache 存储后端的控制面就是这条链：HTTP 把挂载请求交给 TokenizerManager，再扇出到 Scheduler；Scheduler 要求完全空闲后才调用树上的 attach/detach。<sup><a href="#r14">14</a></sup></p>
+  <p>数据并行时，每个副本有自己的 Scheduler、自己的树和自己的 worker。上面的 DataParallelController 或独立的 Rust router 决定请求去哪台。</p>
+</section>
+
+<section id="radix">
+  <h2>7. RadixAttention 怎么实现</h2>
+  <p>名字容易误会。它不是一种新的注意力公式。注意力还是标准的 MHA、GQA 或 MLA，算子可以是 FlashAttention、FlashInfer 或 Triton。<code>RadixAttention</code> 这个 <code>nn.Module</code> 是层的包装：拿到 Q、K、V 和当前 batch 的元数据，把“哪些 token 的 KV 已经在缓存里”交给后端。创新在<strong>缓存的索引和生命周期</strong>。</p>
+
+  <h3>7.1 论文里的数据结构</h3>
+  <p>基数树（radix tree）是压缩前缀树。普通 trie 一条边一个 token，基数树一条边是一段变长 token 序列。共享越长，节点越少，CPU 上的匹配越便宜。<sup><a href="#r1">1</a></sup></p>
+  <ul>
+    <li>边的标签是 token 序列。节点不存 KV，KV 在 GPU 上，按页存放，逻辑上挂到匹配到的那段前缀。</li>
+    <li>当前 main 上 <code>--page-size</code> 的默认值仍是 1，也就是一页一个 token，和论文一致。个别后端会改写它：FlashInfer MLA 强制为 1，FlashMLA 强制为 64。HiCache 的实践文档常建议设成 64，以便主机和存储按页搬运。页大于 1 时，匹配长度落到页边界，滑动窗口的可复用尾巴还要加上页对齐余量。<sup><a href="#r15">15</a></sup><sup><a href="#r16">16</a></sup><sup><a href="#r35">35</a></sup></li>
+    <li>树的拓扑在 CPU 上。KV 张量在 GPU 的分页布局里，不是把算完的 KV 放进一棵 CPU 上的树。论文说没有命中时，额外的内存和时间开销可以忽略。</li>
+    <li>每个节点有引用计数。正在跑的 batch 持有的节点不能驱逐。引用计数归零、KV 还在、又没有仍持有 KV 的孩子，才是可驱逐叶子。根永不驱逐。</li>
+    <li>驱逐默认从叶子开始，用 LRU。先拆叶子，公共祖先还能继续被别人命中，直到祖先自己变成叶子。</li>
+    <li>缓存和正在跑的请求共用一个显存池，不单独划一块“缓存定额”。等待队列变长时，系统会把缓存整段让出去，换更大的 batch。这是吞吐优先的取舍。</li>
+  </ul>
+
+  <h3>7.2 匹配、分裂、插入</h3>
+  <p>新请求到来时，从根沿边走，找最长匹配。只有没匹配上的后缀需要 prefill。</p>
+<pre><code>match(tokens):
+    node, pos = root, 0
+    while pos &lt; len(tokens):
+        edge = 从 node 出发、标签是 tokens[pos:] 前缀的那条边
+        if edge 不存在:
+            break
+        if 边标签是剩余 token 的真前缀:
+            node = edge.child
+            pos += len(edge.label)
+        else if 剩余 token 是边标签的真前缀:
+            在匹配点把这条边劈成两段     # 两个会话共享系统提示时就会发生
+            return 劈出来的节点, pos + 已匹配长度
+        else:                              # 整条边都匹配
+            node = edge.child
+            pos += len(edge.label)
+    return node, pos                       # pos 就是可复用的前缀长度</code></pre>
+  <p>生成结束后，把新 token 接成一条新边。两个请求只共享前半段时，旧边被劈开，公共前缀留在父节点。论文图 3 用九个时间点画了这个过程：两段聊天、一批少样本题、一次自一致性采样，内存不够时按 LRU 从最久的叶子开始拆。</p>
+  <figure>
+    <svg viewBox="0 0 920 280" width="100%" role="img" aria-label="基数树示例">
+      <circle cx="80" cy="140" r="22" fill="#1c1915"/>
+      <text x="80" y="145" text-anchor="middle" fill="#fbf8f2" font-size="12" font-family="ui-sans-serif,sans-serif">root</text>
+      <line x1="102" y1="140" x2="180" y2="70" stroke="#1c1915"/>
+      <line x1="102" y1="140" x2="180" y2="210" stroke="#1c1915"/>
+      <rect x="180" y="46" width="250" height="40" rx="8" fill="#e5f0ea" stroke="#1d4a38"/>
+      <text x="305" y="71" text-anchor="middle" font-size="13" font-family="ui-sans-serif,sans-serif">系统提示 + 工具定义</text>
+      <rect x="180" y="190" width="220" height="40" rx="8" fill="#f8efd8" stroke="#8a5a12"/>
+      <text x="290" y="215" text-anchor="middle" font-size="13" font-family="ui-sans-serif,sans-serif">另一段文档上下文</text>
+      <line x1="430" y1="66" x2="500" y2="36" stroke="#1d4a38"/>
+      <line x1="430" y1="66" x2="500" y2="96" stroke="#1d4a38"/>
+      <rect x="500" y="16" width="180" height="36" rx="8" fill="#fff" stroke="#1d4a38"/>
+      <text x="590" y="39" text-anchor="middle" font-size="13" font-family="ui-sans-serif,sans-serif">会话 A 的历史</text>
+      <rect x="500" y="78" width="180" height="36" rx="8" fill="#fff" stroke="#1d4a38"/>
+      <text x="590" y="101" text-anchor="middle" font-size="13" font-family="ui-sans-serif,sans-serif">会话 B 的历史</text>
+      <text x="40" y="260" font-size="13" fill="#5e584e" font-family="ui-sans-serif,sans-serif">新请求只 prefill 分叉之后的后缀。父节点的 KV 保持一份，两个会话都指向它。</text>
+    </svg>
+    <figcaption>树表达的是“谁和谁共享哪一段”。物理上这些段是页池里的不连续块，注意力核通过页表去读。</figcaption>
+  </figure>
+
+  <h3>7.3 调度怎么提高命中率</h3>
+  <p>等待队列很长时，请求的执行顺序会决定命中率。在无关请求之间来回切，会把刚用过的前缀挤出去。论文的策略是<strong>最长共享前缀优先</strong>：按已匹配前缀长度排序，先跑匹配得更长的请求。</p>
+  <p>他们证明了一个离线最优：缓存至少能装下最长的那条请求时，按基数树的深度优先顺序访问，命中率最优；最长共享前缀优先等价于这个 DFS。在线情况下 DFS 会被打断，调度只在“树上新增的那一部分”上近似 DFS。论文也写了代价：这种贪心会饿死匹配很短的请求，公平调度留给以后。后来的驱逐策略把这个口子补上了一部分，见下节。<sup><a href="#r1">1</a></sup></p>
+  <p>论文实验里，各基准的缓存命中率在 50% 到 99% 之间，缓存感知调度平均达到最优命中率的 96%。图 5 和图 6 的端到端最高点是 Llama-7B、单张 A10G：相对当时的 Guidance、vLLM 0.2.5 和 LMQL，吞吐最高 6.4 倍，延迟最高降到约 1/3.7。更大的模型没有同时纳入 Guidance 和 LMQL，不能把 6.4 倍说成所有模型和两张卡上的统一结果。加速主要来自三处：前缀复用、程序内部的 <code>fork</code> 并行、压缩状态机的多 token 解码。长输出、会话之间几乎不共享时，论文自己写几乎没有加速，因为时间花在 decode 上。</p>
+  <p>这套“最长前缀优先”今天不是默认调度。当前参数表里调度策略默认 <code>fcfs</code>，最长前缀匹配 <code>lpm</code> 仍然可以打开。基数树的查找始终做最长前缀匹配；变的是等待队列里谁先被准入。<sup><a href="#r35">35</a></sup></p>
+
+  <h3>7.4 和 vLLM 自动前缀缓存的差别</h3>
+  <p>两边现在都能复用前缀，而且都用分页 KV。差别在索引。</p>
+  <table>
+    <thead>
+      <tr><th></th><th>SGLang RadixAttention</th><th>vLLM Automatic Prefix Caching</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>索引</td><td>基数树，边是一段 token</td><td>按块哈希</td></tr>
+      <tr><td>匹配</td><td>沿树走最长前缀，分叉是天然结构</td><td>块对齐后的哈希查找</td></tr>
+      <tr><td>多轮</td><td>新的一轮接在旧叶子后面</td><td>能做，块边界要对齐</td></tr>
+      <tr><td>无命中代价</td><td>论文称可忽略；生产里树操作仍是 CPU 开销，靠 overlap 藏起来</td><td>vLLM V1 默认开启，官方称 0% 命中时惩罚低于 1%</td></tr>
+    </tbody>
+  </table>
+  <p>块哈希实现更简单，也更容易做跨进程的缓存键。基数树更适合“同一前缀长出很多分叉”：思维树、自一致性、一个系统提示挂几千个用户。页很大时，两者的有效粒度都会被页大小拉齐，树的优势主要剩在调度顺序和分叉管理上。</p>
+
+  <h3>7.5 2026 年的树已经不止一种 KV</h3>
+  <p>新模型一层里可能交替出现全注意力、滑动窗口和 Mamba / GDN 这类循环状态。旧的 Radix Cache 只索引全注意力 KV。统一基数缓存（Unified Radix Cache）让一棵树同时管这些组件。<sup><a href="#r17">17</a></sup></p>
+  <ul>
+    <li>全注意力：从注册叶子到根的整条可复用前缀。</li>
+    <li>滑动窗口：只保留窗口加上页对齐余量的尾巴。</li>
+    <li>Mamba：状态在叶子上，不是沿路的每一段。</li>
+  </ul>
+  <p>驱逐有级联：拆掉一个内部的全注意力节点，会连同它的 SWA 和 Mamba 数据一起拆；只拆 SWA 时连 Mamba 一起拆；只拆 Mamba 不影响另外两种。这样不会留下“KV 还在、循环状态已经没了”的半截前缀。</p>
+  <p>会话感知缓存（<code>--enable-session-radix-cache</code>）给活跃会话的节点加软引用：先驱逐没有会话引用的，再驱逐引用更少的，最后才回到 LRU。软引用不是钉住，内存实在不够仍会拆。官方在 SWE-bench 上的数字：相对 HiRadixCache + LRU，会话感知把 DeepSeek-V4-Pro 的 TTFT 降低最多 11.0%，Qwen3.5-397B-A17B 降低最多 16.6%。Rust 重写的树核在 200 轮对话基准上，相对 Python 树把 SWA 的 TTFT 降了 38%，全注意力降 10%，混合 SSM 降 5%。配上 Mooncake 的 L3，多轮命中率可以到约 98%。<sup><a href="#r15">15</a></sup><sup><a href="#r17">17</a></sup></p>
+  <p>驱逐策略用 <code>--radix-eviction-policy</code> 选，默认 <code>lru</code>。<sup><a href="#r18">18</a></sup></p>
+  <table>
+    <thead>
+      <tr><th>策略</th><th>先赶走谁</th><th>适合</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>lru</td><td>最久没被用到的前缀</td><td>一般服务</td></tr>
+      <tr><td>lfu</td><td>命中次数最少的，再看时间</td><td>少数提示被反复用，穿插大量一次性流量</td></tr>
+      <tr><td>slru</td><td>先走考察区，再在区内按时间</td><td>不想让一次性前缀挤掉已经证明有用的前缀</td></tr>
+      <tr><td>priority</td><td>请求优先级最低的</td><td>缓存保留和准入用同一套优先级</td></tr>
+      <tr><td>tlru</td><td>对话尾巴里、下一次 prefill 用不上的那段</td><td>Agent 多轮，在意尾部 TTFT 多于原始命中率</td></tr>
+    </tbody>
+  </table>
+  <p>命中计数在分块 prefill 的中间步、已驱逐节点、以及 write-back HiCache 下不加。优先级取插入过该节点的请求里的最高值。</p>
+</section>
+
+<section id="sched">
+  <h2>8. 调度：连续批、分块 prefill、重叠</h2>
+  <h3>8.1 连续批处理</h3>
+  <p>SGLang 和 vLLM、TensorRT-LLM 一样，不做静态 batch。请求随时加入，谁生成完谁离开，空出来的 KV 页立刻给别人。这是 Orca 论文以后的行业默认。RadixAttention 论文明确写了它和连续批处理、PagedAttention、张量并行兼容。</p>
+  <p>每一轮调度器做两件事：这一轮是 prefill 还是 decode，以及哪些请求进这个 batch。准入看 token 预算和剩余 KV 页。</p>
+
+  <h3>8.2 Chunked prefill</h3>
+  <p>一条 10 万 token 的 prefill 如果独占一轮，同卡上正在解码的请求会停一整段。Chunked prefill 把待计算的 token 按预算切开，预算是<strong>这一轮整个 batch 共享的</strong>，不是每条请求各有一个上限。</p>
+  <p>例如还剩 10000 token、<code>chunked_prefill_size = 4096</code>，这一轮最多吃 4096，请求记成 chunked，下轮继续。配合方式大致是：</p>
+  <ul>
+    <li>只开 chunk：限制单轮 prefill 的工作量，decode 仍可能连续等好几轮。</li>
+    <li>再加上 prefill/decode 间隔：每隔若干轮强制插入一轮纯 decode。</li>
+    <li>混合 chunk：同一轮里既有 prefill 的一块，也有老请求的 decode。注意力核要能在一个 batch 里混两种序列长度。</li>
+  </ul>
+  <p>代价是实现变复杂。2026 年 5 月还有一个公开问题：overlap 调度器里，Mamba 基数缓存的快照可能发生在这一轮前向写完状态之前，因为 chunked prefill 的暂存路径没有等 <code>copy_done</code>。普通注意力只改 CPU 元数据，不受影响。<sup><a href="#r19">19</a></sup> 这说明重叠和分块叠在一起时，正确性靠事件，不靠“看起来已经返回了”。</p>
+
+  <h3>8.3 Overlap scheduler：所谓零开销</h3>
+  <p>推理步的 CPU 工作包括收请求、基数树匹配、分配页、准备批次元数据、采样后处理。Wuklab 的测量里，没优化的引擎最多有一半时间耗在 CPU 上。decode 一步 GPU 可能只花几毫秒，调度要是同步做完再启动核，GPU 会周期性空转。<sup><a href="#r20">20</a></sup></p>
+  <p>v0.4（2024-12-04）把 NanoFlow 的想法做成默认路径：调度器提前跑一个 batch，把下一批的元数据准备好，CPU 调度和 GPU 计算重叠。实现要点是依赖解耦：GPU 还没采样完，CPU 就要知道“下一个 token 的位置”，于是用<strong>未来 token</strong>。返回的 token id 先是负数，指向一张 <code>future_token_ids_map</code>；真正的 id 在采样完成后填进去。CUDA event 规定谁必须等谁。<sup><a href="#r20">20</a></sup></p>
+<pre><code>last = None
+while True:
+    recv_requests()                  # 能不阻塞就不阻塞
+    batch = get_next_batch_to_run()  # 匹配、分配、组元数据
+    result = run_batch(batch)        # 异步启动，立刻返回未来 token
+    if last is not None:
+        process_batch_result(last)   # 与当前 batch 的 GPU 重叠
+    last = (batch, result)</code></pre>
+  <figure>
+    <svg viewBox="0 0 920 180" width="100%" role="img" aria-label="重叠时间线">
+      <text x="16" y="28" font-size="13" font-family="ui-sans-serif,sans-serif">GPU</text>
+      <rect x="70" y="12" width="250" height="28" rx="4" fill="#1d4a38"/>
+      <rect x="330" y="12" width="250" height="28" rx="4" fill="#1d4a38"/>
+      <rect x="590" y="12" width="250" height="28" rx="4" fill="#1d4a38"/>
+      <text x="195" y="31" text-anchor="middle" fill="#fff" font-size="12" font-family="ui-sans-serif,sans-serif">forward N</text>
+      <text x="455" y="31" text-anchor="middle" fill="#fff" font-size="12" font-family="ui-sans-serif,sans-serif">forward N+1</text>
+      <text x="715" y="31" text-anchor="middle" fill="#fff" font-size="12" font-family="ui-sans-serif,sans-serif">forward N+2</text>
+      <text x="16" y="88" font-size="13" font-family="ui-sans-serif,sans-serif">CPU</text>
+      <rect x="120" y="72" width="180" height="28" rx="4" fill="#9d341f"/>
+      <rect x="380" y="72" width="180" height="28" rx="4" fill="#9d341f"/>
+      <rect x="640" y="72" width="180" height="28" rx="4" fill="#9d341f"/>
+      <text x="210" y="91" text-anchor="middle" fill="#fff" font-size="12" font-family="ui-sans-serif,sans-serif">调度 N+1</text>
+      <text x="470" y="91" text-anchor="middle" fill="#fff" font-size="12" font-family="ui-sans-serif,sans-serif">调度 N+2</text>
+      <text x="730" y="91" text-anchor="middle" fill="#fff" font-size="12" font-family="ui-sans-serif,sans-serif">调度 N+3</text>
+      <text x="70" y="140" font-size="13" fill="#5e584e" font-family="ui-sans-serif,sans-serif">GPU 不把时间让给匹配和组 batch。第一个 batch 用一个虚拟 batch 把流水线填上。</text>
+    </svg>
+    <figcaption>v0.4 在 Triton attention 的 Nsight 轨迹里，连续 5 个 decode batch 之间没有 GPU 空闲。当时 FlashInfer 后端还有一小段缝，随后的版本补上。官方数字：相对 v0.3 吞吐约 1.1 倍，相对同期其他开源引擎约 1.3 倍，小模型加大张量并行时更明显。</figcaption>
+  </figure>
+  <p>1.1 倍有复现命令：Llama-3.2-3B-Instruct，500 条随机请求，输入 4096、输出 2048，对照是 <code>--disable-overlap</code>。博文里的 1.3 倍相对其他引擎没有给出复现命令。“CPU 能占到一半时间”引用的是外部文章，不是他们自己的测量。当前文档里关闭重叠的参数是 <code>--disable-overlap-schedule</code>。</p>
+  <p>早期 overlap 不支持频率惩罚和约束解码。现在文档把 overlap 写成默认。默认不等于所有路径都测过：上面的 Mamba 快照竞争就是反例。投机解码的 V2 路径默认走 overlap，但只支持 <code>--speculative-eagle-topk 1</code>；NGRAM 草稿会关掉 overlap 和混合 chunked prefill。<sup><a href="#r26">26</a></sup> 面试里可以主动说：零开销是把 CPU 关键路径从 GPU 的关键路径上挪走，正确性靠 CUDA event 和未来 token，不是把同步删掉。</p>
+</section>
+
+<section id="kernel">
+  <h2>9. 图捕获、注意力后端、低延迟核</h2>
+  <h3>9.1 CUDA Graph</h3>
+  <p>decode 的一步是很多小核：RMSNorm、QKV、注意力、MoE、残差。核本身可能只有几十微秒，启动开销占比很高。CUDA Graph 把一串启动录下来，之后一次回放。</p>
+  <p>decode 的 batch 大小变化有限，按若干桶捕获即可。prefill 的序列长度和 batch 形状变化大，整图捕获要么填充、要么切段。SGLang 在这里做了自己的 <strong>Breakable CUDA Graph（BCG）</strong>：2026 年 2 月 21 日的 PR #19102 首次提出并开源，4 月 24 日的 #22218 扩到 prefill。官方称 BCG 已是 prefill 的默认。</p>
+  <p>2026 年 8 月 17 日的博客给出一组只看 prefill 的微基准（gpt-oss-120b，TP4，4×GB300，关闭 decode 图）：相对 eager，全图捕获 1.93 倍，BCG 1.70 倍，基于 <code>torch.compile</code> 的分段图 1.45 倍。BCG 的实现大约 521 行，对标的 piecewise 路径约 1771 行，建图快 3.8–5.2 倍，因为不走编译。<sup><a href="#r21">21</a></sup> 这是单请求、固定长度的 prefill 微基准，不是在线服务的端到端数字。</p>
+
+  <h3>9.2 注意力后端是可替换的</h3>
+  <p>不指定 <code>--attention-backend</code> 时，SGLang 按硬件和模型选。文档里的默认逻辑：Hopper（H100/H200）上、CUDA 12.3 以上且形状支持时用 FlashAttention 3；Blackwell（B200 一代）默认 TRT-LLM MHA，除非投机解码的 topk 大于 1。MLA 模型另有一套：FlashInfer MLA、FlashMLA、Cutlass MLA、Blackwell 上的 TRT-LLM MLA。<sup><a href="#r22">22</a></sup></p>
+  <p>支持矩阵还覆盖 AMD 的 AITER 和 Wave、昇腾、Intel XPU、Intel AMX CPU。FP8 KV、FP4 KV、滑动窗口、多模态、投机解码的 top-k，每个后端打勾的格子都不一样。换后端是性能旋钮，也是功能边界。</p>
+
+  <h3>9.3 低延迟模式：把一层收成持续运行的核</h3>
+  <p>图捕获去掉的是启动开销，核与核之间的读写和同步还在。低延迟模式更进一步，用持续驻留的大核把一层里的小核融合掉，并在核内部叠上跨 GPU 通信。</p>
+  <ul>
+    <li>LMSYS 2026-10-20，与 NVIDIA、AMD 一起：DeepSeek-V4.1-Flash 加 DSpark，在 SemiAnalysis AgentX 轨迹回放上，GB300 的 P90 每用户速度从 671 到 928 tok/s（1.38 倍），MI355X 从 332 到 516 tok/s（1.56 倍）。NVIDIA 侧一层解码从 96.8 μs 降到 68.4 μs。AMD 侧一层用两个 persistent kernel 换掉几十个小核。<sup><a href="#r23">23</a></sup></li>
+    <li>v0.5.23 发行说明：可选的 NVIDIA megakernel 和 AMD monokernel 插件，在 GB300 上把 DeepSeek-V4.1-Flash 的单用户 decode 提高最多 44%，MI350X 上最多 75%。同一版里，GB300 上 DeepSeek-V4.1 有负载时 prefill 吞吐最高 1.5 倍，32K–64K prompt 的首 token 延迟大约降 28%；H200 上若干 MoE 模型在 8K prompt 上首 token 提前 30%–58%。<sup><a href="#r7">7</a></sup></li>
+  </ul>
+  <p>这些插件走外部库，失败可以退回普通路径。GLM、Kimi、MiniMax 的低延迟核在 2026 年 10 月仍在接入。</p>
+</section>
+
+<section id="grammar">
+  <h2>10. 结构化输出</h2>
+  <p>论文的第二项技术是压缩有限状态机。普通约束解码把正则编成 FSM，每步把不合法 token 的概率打成 0，一次只走一个 token。JSON 里大量片段是唯一路径，例如 <code>{"summary": "</code> 可能对应好几个 token，但每一步都只有一个合法选择。压缩 FSM 把这种“只有一条出边”的连续转移并成一条边，一次前向解出整段。<sup><a href="#r1">1</a></sup></p>
+  <p>生产路径后来换成了 MLC 的 <strong>XGrammar</strong>，现在是默认语法后端，也接受 Outlines 和 llguidance。XGrammar 支持 JSON Schema、正则和 EBNF。它的关键是编译期就把 token mask 缓存算好，解码时几乎只做查表和打掩码，而不是每步重新解释语法。v0.4 博文称 JSON 解码相对当时其他开源方案最高快 10 倍。这个数字指向 XGrammar 自己的博客，SGLang 博文里没有附带复现命令。XGrammar 随后也进了 vLLM、TensorRT-LLM 和 MLC-LLM，所以“只有 SGLang 能做结构化输出”已经不成立，差距变成集成质量和与投机解码、overlap 的配合。<sup><a href="#r20">20</a></sup><sup><a href="#r24">24</a></sup></p>
+  <p>工具调用用 structural tag：触发器、开始标记、一段 JSON Schema、结束标记。模型可以先写自由文本，遇到触发器再进入语法。语法状态可以 fork 和回滚，这样投机解码的草稿树可以在 CPU 上走一遍，GPU 同时在验证草稿，两边重叠。<sup><a href="#r25">25</a></sup></p>
+  <p>使用上，服务端保证输出符合语法，不保证内容正确。官方仍然建议在提示里写明格式。</p>
+</section>
+
+<section id="spec">
+  <h2>11. 投机解码</h2>
+  <p>自回归解码每步只产出一个 token，却要把整个模型跑一遍。投机解码用便宜的草稿提出多个 token，目标模型一次前向并行验证，接受前缀，拒绝后面的，再从拒绝点重采样。分布和目标模型一致。</p>
+  <p>SGLang 的算法开关 <code>--speculative-algorithm</code> 包括 EAGLE、EAGLE3、MTP（文档里 NEXTN 是 EAGLE 的别名）、独立小模型 STANDALONE、NGRAM、DFLASH、UNO。<sup><a href="#r26">26</a></sup></p>
+  <ul>
+    <li><strong>EAGLE。</strong> 草稿模型预测的是目标模型的下一个隐状态，再经 LM head 变成 token。草稿按树展开，分支因子是 <code>speculative_eagle_topk</code>，然后重排出最多 <code>speculative_num_draft_tokens</code> 个候选。在特征上起草比在 token 上起草更稳，因为隐状态比采样后的 token 更平滑。</li>
+    <li><strong>EAGLE3。</strong> 去掉“预测特征”这个训练目标，把浅层、中层、深层特征融合进来，训练时按在线策略学自己的中间状态。推理时目标模型冻结，只负责验证。SpecForge 用来训练这种草稿并接回 SGLang。</li>
+    <li><strong>MTP。</strong> 很多新模型自带多 token 预测头，草稿就是模型的一部分，不必再挂一个外部草稿权重。</li>
+  </ul>
+  <p>文档里一组可以引用的实测是 Llama-3.1-8B-Instruct、MT-bench、单张 H100：关闭投机 158.34 token/s，EAGLE-2 为 244.10，EAGLE-3 为 373.25。<sup><a href="#r26">26</a></sup> 接受率决定加速比。接受率掉下去，投机会比普通解码更慢，因为草稿的计算变成纯开销。SGLang 把接受长度做成可观测指标，生产上要比“开了投机”这个布尔值更有用。显存上草稿和验证共享预算，<code>--mem-fraction-static</code> 要一起算。</p>
+</section>
+
+<section id="pd">
+  <h2>12. PD / EPD 分离</h2>
+  <p>Prefill 把整段输入做一遍注意力，算力密集，能把 GPU 吃满。Decode 每步只增加一个 token，瓶颈是把越来越大的 KV 从显存里读出来，带宽密集。放在同一个引擎里有两个具体问题。<sup><a href="#r27">27</a></sup></p>
+  <ul>
+    <li>新来的长 prefill 会打断正在进行的 decode，token 间隔突然变长。</li>
+    <li>数据并行注意力下，一个 DP worker 在做 prefill，另一个在做 decode，两者耗时不同，decode 被拖到最慢的那个。</li>
+  </ul>
+  <p>PD 分离把两种阶段放到不同的 GPU 池。Prefill 池算完未命中的后缀，产出 KV；Decode 池收下 KV，只做生成。传输引擎目前是 Mooncake 和 NIXL，机器之间走 RDMA，同机可以走共享内存。路由器在分离模式下把请求同时发给选中的 prefill 和 decode，KV 由 prefill 直接传到 decode，不经路由器中转。</p>
+<pre><code># 同机示意：一张卡 prefill，一张卡 decode，路由器对外一个端口
+python -m sglang.launch_server --model-path ... --disaggregation-mode prefill --port 30000
+python -m sglang.launch_server --model-path ... --disaggregation-mode decode  --port 30001 --base-gpu-id 1
+python -m sglang_router.launch_router --pd-disaggregation \
+    --prefill http://127.0.0.1:30000 --decode http://127.0.0.1:30001 --port 8000</code></pre>
+  <p>默认策略是 decode 在 prefill 完成前就预留好目标 KV 槽。长 prefill 会让这些槽空等。两边同时打开延迟预留，可以把占槽推迟到 KV 快到的时候。这个选项和一批功能互斥：staging buffer、运行时角色切换、编码器分离、解耦投机、decode 侧基数缓存等。文档把这些限制写得很明确，上生产前要对照。<sup><a href="#r27">27</a></sup></p>
+  <p>多模态再往前拆一步，成为 EPD：Encoder、Prefill、Decode 三层。视觉编码只在请求开始时发生，却和语言 prefill 抢同一批 GPU。拆开以后编码器可以按图片负载单独扩容，语言侧继续用原来的 PD。<code>--enable-mm-global-cache</code> 决定多模态 embedding 进不进 Mooncake 全局缓存，和编码器输出的传输后端是两件事。<sup><a href="#r28">28</a></sup></p>
+</section>
+
+<section id="hicache">
+  <h2>13. HiCache 与统一内存</h2>
+  <h3>13.1 三级缓存</h3>
+  <p>GPU 显存放得下的前缀有限。HiCache 按 CPU 缓存的方式往外扩：L1 是 GPU，L2 是主机内存，L3 是集群存储。L1 和 L2 属于单个推理实例，不能在实例之间或主机之间池化。把 <code>--hicache-ratio</code> 调大，只是把这一个实例的私有 L2 加大。只有 L3 能在集群里共享。后端包括 Mooncake、3FS（hf3fs）、NIXL 等。<sup><a href="#r16">16</a></sup></p>
+  <p>元数据仍是基数树，扩展成 HiRadixTree：命中时先看 GPU，没有再看主机，再没有才看分布式存储，命中后把页拉回 GPU 再做注意力。写策略有 write-through 和 write-back。MLA 有一个专门优化：多个张量并行 rank 上的潜变量 KV 是重复的，只让一个 rank 把数据写回，避免 L3 里存 N 份。</p>
+  <p>和 PD 的两种接法：只在 prefill 上开 HiCache，适合共享系统提示；或者 prefill 开 HiCache、decode 异步把生成结果写回 L3，下一轮对话的 prefill 可以捡回 decode 已经算过的历史。</p>
+  <p>存储后端可以在不重启的情况下挂上或卸下，前提是 Scheduler 完全空闲：没有在跑的 batch（含 chunk、overlap、流水线、分离传输），等待队列也空。<sup><a href="#r14">14</a></sup></p>
+
+  <h3>13.2 一个 arena</h3>
+  <p>混合模型启动时如果给全注意力、滑动窗口、循环状态各划一块固定显存，比例在看到流量之前就定死了。2026 年 11 月的统一内存（<code>--enable-unified-memory</code>）改成一块 arena，容量跟着需求走。<code>--mem-fraction-static</code> 和 <code>--max-total-tokens</code> 规定整块的大小，<code>--max-running-requests</code> 仍限制并发。<sup><a href="#r29">29</a></sup></p>
+  <p>它改的是存储和准入，不改注意力公式。和现有功能的配合方式：</p>
+  <ul>
+    <li>Overlap：释放的页先挂起，直到可能还在读它们的前向结束。</li>
+    <li>Radix：每种子池在前缀树上有一个槽，驱逐参与联合准入。</li>
+    <li>HiCache：主机侧池镜像每个子池。</li>
+    <li>PD：Mooncake 传输整条子池记录，在途传输登记到它碰到的页上。</li>
+    <li>投机解码、流水线并行、decode 上下文并行、数据并行注意力：文档称已支持。</li>
+  </ul>
+</section>
+
+<section id="parallel">
+  <h2>14. 并行、MoE、量化</h2>
+  <h3>14.1 张量并行与数据并行注意力</h3>
+  <p>张量并行把每一层的矩阵切到多卡，KV 也按头切开。树的操作在各卡上相同，不需要为基数树再做一次同步。DeepSeek 的 MLA 只有一个 KV 头，8 卡张量并行会把同一份 KV 复制 8 遍。v0.4 因此给 MLA 做了数据并行注意力：每个 DP worker 处理自己的 batch，注意力之后 all-gather，进入 MoE，再散回去。8×H100 上，官方测得解码吞吐相对 v0.3 约 1.9 倍。开关是 <code>--enable-dp-attention</code>，最初只覆盖 DeepSeek。<sup><a href="#r20">20</a></sup></p>
+
+  <h3>14.2 专家并行</h3>
+  <p>MoE 的计算集中在被路由到的专家。专家并行把专家放到不同 GPU 上，token 按路由结果派遣再合并。SGLang 集成 DeepEP 做这个通信，并把 DeepSeek 的 MegaMoE 融合进来：token 派遣、专家 GEMM 和合并进一个核。DeepSeek-V4 一类模型在隐藏维度 8192、top-10 路由时，finalize 缓冲在 8K 输入下大约 1.25 GiB，能占到 prefill 时间的 10%。融合 finalize、AllReduce 和 RMSNorm 就是冲着这块去的。<sup><a href="#r9">9</a></sup></p>
+
+  <h3>14.3 上下文并行与 KV 共享</h3>
+  <p>长 prompt 可以用上下文并行把序列切开。计算切开之后，缓存仍可能在每个 rank 上各存一份。KV cache sharing 让逻辑树和请求到 token 的映射在各 rank 上保持一致，物理页按所有权拆开：CP4 的八页可以是 rank0 持有 A/E，rank1 持有 B/F，以此类推。命中之后要先 gather 再做注意力。HiCache 备份和恢复时保持这个所有权。PD 传输时每个 prefill rank 只发送自己拥有的页，decode 收到的是拼好的完整缓存。<sup><a href="#r30">30</a></sup></p>
+
+  <h3>14.4 流水线并行</h3>
+  <p>层被切到不同节点。动态分块 prefill 让同一条请求的不同 chunk 同时待在不同 stage，用来压长上下文的 TTFT。实现是微批次事件循环加异步 P2P：<code>async_send</code> 返回一个 <code>P2PWork</code>，真正的等待推迟到提交点；另有 forward stream 和 copy stream，当前微批次在 GPU 上算的时候，CPU 处理上一个微批次的结果。<sup><a href="#r31">31</a></sup></p>
+
+  <h3>14.5 量化</h3>
+  <p>线上权重以 FP8 和 NVFP4 为主，也保留 AWQ、GPTQ 等路径。KV cache 本身可以是 FP8 或 FP4，但是否支持取决于注意力后端那张表。低精度同时砍显存带宽和算力，decode 几乎总是受益；prefill 是否受益取决于核有没有覆盖这个形状。RadixArk 在 Qwen3.8 发布当天给出了自己量化的 NVFP4 检查点，说明量化也是首日支持的一部分。</p>
+</section>
+
+<section id="router">
+  <h2>15. 缓存感知路由</h2>
+  <p>单机内的基数树解决不了“请求被轮询到一台没有这段前缀的副本上”。v0.4 的路由器在每个 worker 之外维护一棵<strong>近似基数树</strong>，用请求经过时带回来的信息懒更新，worker 之间不交换缓存状态。选工人时偏向预测命中最长的那台，同时做负载均衡。实现是 Rust，当时相对 Python 路由器大约快 2 倍。<sup><a href="#r20">20</a></sup></p>
+  <p>官方在一组“多个长前缀组、组间完全均衡”的负载上，8×A100、Llama-3.1-8B：吞吐从 82665 到 158596 token/s，命中率从 20% 到 75%。他们自己注明，这是为共享前缀构造的负载，真实流量的提升取决于前缀结构。论文附录里的数据并行 RadixAttention 是同一思想的前身：每个 worker 一棵子树，路由器持有一棵元树。</p>
+  <p>2026 年的 <code>sgl-router</code> 把这个做成部署单位。一个路由器服务一个模型，后面是若干 bucket。bucket 里要么是同时做 prefill 和 decode 的普通引擎组，要么是拆开的 PD 组。策略包括：</p>
+  <ul>
+    <li><code>cache_aware</code>：前缀匹配至少达到阈值（默认 1024 token，也可设比例）才优先把请求送给持有这段缓存的引擎。只用于普通组和 prefill 组，需要 tokenizer。</li>
+    <li><code>power_of_two</code>：抽两台，取得负载更轻的。Prefill 比的是估计排队时间、未缓存 token、等待和在跑请求；decode 比等待、在跑和 KV 占用。Decode 组默认用这个。</li>
+  </ul>
+  <p>外部 KV 索引可以替换路由器本地的树。发现引擎可以是静态 URL，也可以是 Kubernetes EndpointSlice。<sup><a href="#r32">32</a></sup></p>
+</section>
+
+<section id="choose">
+  <h2>16. 和 vLLM、TensorRT-LLM 怎么选</h2>
+  <table>
+    <thead>
+      <tr><th></th><th>vLLM</th><th>SGLang</th><th>TensorRT-LLM</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>核心记忆点</td><td>PagedAttention，通用高吞吐</td><td>基数树前缀复用，Agent 与前沿模型</td><td>按模型和 GPU 编译的引擎</td></tr>
+      <tr><td>上手</td><td>装上就能服务</td><td>装上就能服务</td><td>先构建引擎</td></tr>
+      <tr><td>模型覆盖</td><td>最广，长尾架构多</td><td>广，前沿模型首日优先</td><td>窄，单模型挖得很深</td></tr>
+      <tr><td>硬件</td><td>NVIDIA、AMD、Intel，插件到其他芯片</td><td>NVIDIA、AMD、TPU、Intel、Apple、昇腾等</td><td>NVIDIA</td></tr>
+      <tr><td>前缀</td><td>块哈希，V1 默认开</td><td>基数树，最长匹配，可接 L2/L3</td><td>有块复用，视配置</td></tr>
+      <tr><td>结构化输出</td><td>XGrammar 等</td><td>XGrammar 默认，和调度、投机绑得紧</td><td>引导解码，和投机的组合是其卖点之一</td></tr>
+      <tr><td>适合</td><td>模型多、硬件杂、prompt 不太共享</td><td>多轮、Agent、RAG、要追新模型</td><td>模型集合稳定，要在 NVIDIA 上压密度</td></tr>
+    </tbody>
+  </table>
+  <div class="callout green">
+    <p>一个实用的判断顺序：先量前缀命中率。命中率高，优先把 SGLang 的基数树、会话缓存和缓存感知路由跑通，再决定要不要 PD。命中率接近 0，用 vLLM 做基线，只有在 NVIDIA 上、模型几个月不变、有人专门调引擎时，再投入 TensorRT-LLM。三者都实现了连续批处理和分页 KV，这些不再是差别项。</p>
+  </div>
+  <p>TGI 不进入这张表的竞争。Hugging Face 文档把它保持在小修复和轻度维护，并建议新工作使用上面几家。</p>
+</section>
+
+<section id="numbers">
+  <h2>17. 数字怎么读</h2>
+  <p>下面所有倍数都带条件。面试里引用时要连条件一起说。</p>
+  <table>
+    <thead>
+      <tr><th>数字</th><th>条件</th><th>谁测的</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>吞吐最高 6.4×，延迟最高降到约 1/3.7</td><td>只对应论文图 5、图 6：Llama-7B，单张 A10G，对比 Guidance、vLLM 0.2.5、LMQL。命中率 50%–99% 是各基准的范围</td><td>论文，2024<sup><a href="#r1">1</a></sup></td></tr>
+      <tr><td>最高约 5× 吞吐</td><td>相对 Guidance 和 vLLM。Agent、推理、抽取、聊天、少样本。Llama-7B 与 Mixtral-8x7B。无命中时消融没有明显开销</td><td>LMSYS，2024-01-17<sup><a href="#r34">34</a></sup></td></tr>
+      <tr><td>前缀缓存全关时，最高约 3.1× vLLM</td><td>Llama-70B。短输入上 SGLang 更好，长输入上 TensorRT-LLM 更好。Llama-405B 上相对 vLLM 的优势变小，该组没有 TensorRT-LLM</td><td>LMSYS，2024-07-25<sup><a href="#r36">36</a></sup></td></tr>
+      <tr><td>调度约 1.1× vs 自己的 v0.3</td><td>有复现：Llama-3.2-3B，500 条，4096/2048，对照 <code>--disable-overlap</code>。Triton 轨迹上 5 个 decode batch 无 GPU 空泡。1.3× 相对其他引擎没有复现命令</td><td>LMSYS，2024-12<sup><a href="#r20">20</a></sup></td></tr>
+      <tr><td>路由最高约 1.9× 吞吐，命中 20%→75%</td><td>对照的是 SGLang 自己的旧路由，不是 vLLM。构造的多长前缀负载，8×A100，Llama-3.1-8B-Instruct。82665→158596 tok/s</td><td>LMSYS，2024-12<sup><a href="#r20">20</a></sup></td></tr>
+      <tr><td>EAGLE-3 约 2.4× 无投机吞吐</td><td>373.25 / 158.34 token/s。Llama-3.1-8B-Instruct，MT-bench，单张 H100。EAGLE-2 为 244.10</td><td>SGLang 文档<sup><a href="#r26">26</a></sup></td></tr>
+      <tr><td>JSON 最高约 10×</td><td>相对当时其他开源 JSON 解码。数字在 XGrammar 博客，SGLang 博文没有复现命令</td><td>LMSYS 引用 XGrammar，2024-12<sup><a href="#r20">20</a></sup></td></tr>
+      <tr><td>MLA DP attention 解码约 1.9×</td><td>8×H100，DeepSeek-Coder-V2 FP8，对比关闭该选项的 v0.3</td><td>LMSYS，2024-12<sup><a href="#r20">20</a></sup></td></tr>
+      <tr><td>每 GPU 26k 入 / 13k 出 tok/s；相对 Hopper 最高约 4×</td><td>GB200 NVL72，DeepSeek-R1，PD + 大规模 EP 的联合优化</td><td>NVIDIA 与 SGLang，2025-10<sup><a href="#r10">10</a></sup></td></tr>
+      <tr><td>命中后 TTFT −87% 到 −96.5%</td><td>相对同一次未命中，不是相对别的引擎。A10G，1.5B/7B，SGLang 0.5.14</td><td>AWS，2026-07<sup><a href="#r8">8</a></sup></td></tr>
+      <tr><td>prefill 微基准 1.93× / 1.70× / 1.45× vs eager</td><td>全图 / BCG / torch.compile 分段。gpt-oss-120b，TP4，4×GB300，单请求</td><td>LMSYS，2026-08<sup><a href="#r21">21</a></sup></td></tr>
+      <tr><td>与 DeepInfer 持平到略高</td><td>对方自己的基准。4 卡 prefill 最高 1.04×，64 卡 decode 步最多短 7.4%</td><td>LMSYS，2026-10<sup><a href="#r9">9</a></sup></td></tr>
+      <tr><td>低延迟模式 1.38× / 1.56× P90 每用户</td><td>AgentX 轨迹，DeepSeek-V4.1-Flash + DSpark。GB300：671→928；MI355X：332→516 tok/s</td><td>LMSYS，2026-10<sup><a href="#r23">23</a></sup></td></tr>
+      <tr><td>会话缓存 TTFT −11% / −16.6%</td><td>SWE-bench，相对 HiRadixCache+LRU。DeepSeek-V4-Pro TP8；Qwen3.5-397B-A17B</td><td>SGLang 博客，2026-09<sup><a href="#r17">17</a></sup></td></tr>
+    </tbody>
+  </table>
+  <div class="callout amber">
+    <p>第三方博客里那些精确到个位的“H100、70B、100 并发、SGLang 2460 tok/s”表格，很多没有公开复现实验配置。本报告不引用这类数字。可以引用的结论只到这个粒度：前缀重的时候 SGLang 的结构优势是真实的；前缀不共享时它和 vLLM 接近；编译过的 TensorRT-LLM 在稳定的 NVIDIA 负载上经常拿到更高的原始吞吐。</p>
+  </div>
+</section>
+
+<section id="code">
+  <h2>18. 代码地图</h2>
+  <p>读实现时按这条线，比从 <code>radix_attention.py</code> 的 <code>forward</code> 开始更不容易迷路。那个文件主要是层的参数和后端分发，树不在那里。</p>
+  <table>
+    <thead>
+      <tr><th>路径</th><th>看什么</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><code>python/sglang/srt/entrypoints/engine.py</code></td><td>SRT 入口。拉起 TokenizerManager、Scheduler 子进程、DetokenizerManager 子进程</td></tr>
+      <tr><td><code>python/sglang/srt/entrypoints/http_server.py</code></td><td>OpenAI 兼容入口，HiCache 控制接口</td></tr>
+      <tr><td><code>python/sglang/srt/managers/tokenizer_manager.py</code></td><td>ZMQ 把请求推给调度器，收回 detokenizer 的文本</td></tr>
+      <tr><td><code>python/sglang/srt/managers/detokenizer_manager.py</code></td><td>增量把 token id 解码成文本</td></tr>
+      <tr><td><code>python/sglang/srt/managers/scheduler.py</code></td><td>普通循环、overlap 循环、流水线循环的分发；准入和 chunk</td></tr>
+      <tr><td><code>python/sglang/srt/mem_cache/unified_radix_cache.py</code></td><td>匹配、插入、驱逐、会话引用、组件级联</td></tr>
+      <tr><td><code>python/sglang/srt/managers/cache_controller.py</code></td><td>L2/L3 的备份、预取、存储后端生命周期</td></tr>
+      <tr><td><code>python/sglang/srt/layers/radix_attention.py</code></td><td>一层注意力的包装，把 batch 元数据交给后端</td></tr>
+      <tr><td><code>python/sglang/srt/constrained/</code></td><td>XGrammar 等语法后端，mask 与采样的接口</td></tr>
+      <tr><td><code>sgl-router/</code></td><td>Rust 路由器：cache_aware、PD、bucket</td></tr>
+      <tr><td>仓库根的 <code>3rdparty/amd</code>、<code>rust/</code></td><td>厂商后端和性能敏感的树/路由代码</td></tr>
+    </tbody>
+  </table>
+  <p>想用更小的代码理解调度，官方维护了 <a href="https://github.com/sgl-project/mini-sglang">mini-sglang</a>：CacheManager、PrefillManager、DecodeManager 和 overlap 循环是拆开的，语义对齐主仓库，体积小一个数量级。</p>
+  <p>README 写明它从 Guidance、vLLM、LightLLM、FlashInfer、Outlines、LMQL 学过设计并复用过代码。读 SGLang 时把 PagedAttention 当成它的内存分配器，把 Radix 树当成这个分配器上的索引，关系就顺了。</p>
+</section>
+
+<section id="talk">
+  <h2>19. 面试里怎么讲</h2>
+  <h3>三十秒</h3>
+  <p>SGLang 是 LMSYS 的开源推理引擎，2023 年从伯克利和斯坦福的一篇论文长出来，现在由社区和 RadixArk 一起维护。它把 KV 缓存在一棵基数树上，请求之间自动复用最长公共前缀，所以 Agent、多轮和 RAG 不用反复 prefill 系统提示。围绕这个，它做了和 GPU 重叠的调度、CUDA Graph、XGrammar 约束解码、投机解码，以及 prefill/decode 分离。2026 年它和 vLLM 是两条开源主线，DeepSeek 这类模型的大规模服务经常选它。</p>
+  <h3>三分钟，按“问题 → 结构 → 代价”</h3>
+  <ol>
+    <li>问题：生产流量的前缀高度重复，但经典引擎请求结束就丢掉 KV。同时 decode 步很短，CPU 调度会让 GPU 空转。混合模型还有好几种状态要一起管。</li>
+    <li>结构：CPU 上的基数树做最长前缀匹配，GPU 页池存 KV，引用计数保护在跑的节点，LRU 从叶子驱逐。调度器提前一个 batch，用未来 token 把匹配和分配藏到 GPU 后面。多副本用近似树做缓存感知路由。显存放不下就卸到主机和分布式存储。</li>
+    <li>代价：无共享前缀时优势消失。论文的最长前缀优先会不公平，当前默认调度已经改回 <code>fcfs</code>，<code>lpm</code> 仍可打开。页大于 1 时匹配粒度变粗，而默认页大小仍是 1。overlap 与 Mamba、语法、分块 prefill、topk 大于 1 的投机解码不能无条件叠在一起。数字必须连负载一起说。</li>
+  </ol>
+  <h3>如果被追问“和 PagedAttention 是什么关系”</h3>
+  <p>PagedAttention 解决碎片：KV 不必连续，用页表像虚拟内存一样映射。RadixAttention 解决复用：这些页在请求结束后留在池里，用基数树记住它们对应哪段 token。没有分页，树无法在不连续的显存上共享祖先；没有树，分页只是让单次请求更省，不会跨请求命中。SGLang 两个都用。</p>
+  <h3>如果被追问“你怎么验证它真的更快”</h3>
+  <p>不要只看仓库 README 的峰值。在自己的流量上打三个数：前缀缓存命中率、TTFT、token 间隔。命中率低，先查路由是不是把同一前缀打散到不同副本，以及页大小是不是把短共享切掉了。命中率高而 TTFT 没降，再看是不是命中发生在 L3、加载时间吃掉了节省的计算。decode 慢，再开 profiler 看 GPU 气泡，确认 overlap 和 CUDA Graph 是否生效，而不是先上投机解码。</p>
+</section>
+
+<section id="refs">
+  <h2>20. 来源</h2>
+  <p class="src">检索日期 2026-11-20。性能数字均来自原作者或联合作者的报告，除非另行注明。第三方对比只采用有明确负载描述的定性结论。</p>
+  <ol class="refs">
+    <li id="r1">Zheng 等，<a href="https://arxiv.org/abs/2312.07104">SGLang: Efficient Execution of Structured Language Model Programs</a>，arXiv:2312.07104，2023-12，修订 2024-06。</li>
+    <li id="r2"><a href="https://github.com/sgl-project/sglang">sgl-project/sglang</a> README，2026-11 查阅。约 39.0k stars，10.6k forks，22798 commits，Apache-2.0。</li>
+    <li id="r3">LMSYS，<a href="https://www.lmsys.org/blog/2026-11-12-sglang-consortium/">SGLang Consortium 公告</a>，2026-11-12。Deloitte 推理算力占比、数十万 GPU、生产公司名单。</li>
+    <li id="r4">Marina Temkin，<a href="https://techcrunch.com/2026/01/21/sources-project-sglang-spins-out-as-radixark-with-400m-valuation-as-inference-market-explodes/">TechCrunch</a>，2026-01-21。RadixArk 拆分、xAI 与 Cursor、当时未能确认的融资规模。</li>
+    <li id="r5">RadixArk，<a href="https://radixark.ai/blog/radixark-launches-100m-seed">1 亿美元种子轮公告</a>，2026-05-05。投后估值与客户名单为公司声明。</li>
+    <li id="r6">LMSYS，<a href="https://www.lmsys.org/blog/2026-11-17-sglang-summit-recap/">SGLang Summit 2026 回顾</a>，2026-11-17。v1.0、Miles v0.2、332 家机构、Meta。</li>
+    <li id="r7"><a href="https://www.sglang.io/">sglang.io</a> 发行说明 v0.5.23，2026-11-02。</li>
+    <li id="r8">AWS Builder，<a href="https://builder.aws.com/content/3GUFqqZkV3SYF8hD9JSTSGfpWDe/prompt-caching-for-open-weight-llms-with-sglang-radixattention">Prompt Caching with RadixAttention</a>，2026-07-31。</li>
+    <li id="r9">LMSYS，<a href="https://www.lmsys.org/blog/2026-10-24-dsv41-deepinfer/">More Than DeepInfer</a>，2026-10-24。</li>
+    <li id="r10">NVIDIA 与 SGLang，<a href="https://lmsys.org/blog/2025-10-14-sa-inference-max">Accelerating SemiAnalysis InferenceMAX and GB200</a>，2025-10-14。</li>
+    <li id="r11">SGLang 项目账号关于 Kimi K3.1 首日性能的公开说明，2026-11-06，并被 SemiAnalysis 引用。</li>
+    <li id="r12">NVIDIA NIM 与 SGLang，<a href="https://www.lmsys.org/blog/2026-11-13-sglang-nvidia-nim/">NIM Certified</a>，2026-11-13。</li>
+    <li id="r13">JarvisLabs，<a href="https://jarvislabs.ai/blog/vllm-sglang-trtllm-comparison">vLLM、SGLang、TensorRT-LLM 对比</a>，2026-05-18。第三方，Qwen 负载。</li>
+    <li id="r14">SGLang 文档，<a href="https://docs.sglang.io/docs/advanced_features/hicache_storage_runtime_attach_detach">运行时挂载 HiCache 存储后端</a>，2026-11。</li>
+    <li id="r15">SGLang 文档，<a href="https://docs.sglang.io/docs/advanced_features/session_radix_cache">Session-Aware Radix Cache</a>，2026-11-12。</li>
+    <li id="r16">SGLang 文档，<a href="https://docs.sglang.io/docs/advanced_features/hicache_best_practices">HiCache Best Practices</a> 与 <a href="https://docs.sglang.io/advanced_features/hicache_design.html">HiCache 设计</a>。</li>
+    <li id="r17">SGLang 博客，<a href="https://www.sglang.io/blog/unified-radix-cache">Unified Radix Cache</a>，2026-09-23。</li>
+    <li id="r18">SGLang 文档，<a href="https://docs.sglang.io/docs/advanced_features/radix_eviction_policy">Radix Cache Eviction Policies</a>，2026-11-15。</li>
+    <li id="r19">GitHub issue <a href="https://github.com/sgl-project/sglang/issues/24221">#24221</a>，Mamba 基数缓存与 chunked prefill 在 overlap 下的快照竞争，2026-05。</li>
+    <li id="r20">LMSYS，<a href="https://www.lmsys.org/blog/2024-12-04-sglang-v0-4/">SGLang v0.4</a>，2024-12-04。重叠调度、路由器、DP attention、XGrammar。</li>
+    <li id="r21">LMSYS，<a href="https://www.lmsys.org/blog/2026-08-17-advanced-cuda-graph/">Advanced CUDA Graph Techniques</a>，2026-08-17。</li>
+    <li id="r22">SGLang 文档，<a href="https://docs.sglang.io/advanced_features/attention_backend.html">Attention Backend</a>。</li>
+    <li id="r23">LMSYS 关于 Low-Latency Mode 的公开说明，2026-10-20。AgentX 轨迹，GB300 与 MI355X。</li>
+    <li id="r24">SGLang 文档，<a href="https://docs.sglang.io/docs/advanced_features/structured_outputs">Structured Outputs</a>，2026-11-12。XGrammar 项目说明见 <a href="https://pypi.org/project/xgrammar/">PyPI</a>。</li>
+    <li id="r25">MLC，<a href="https://blog.mlc.ai/2026/05/04/xgrammar-2-fast-customizable-structured-generation">XGrammar-2</a>，2026-05-04。</li>
+    <li id="r26">SGLang 文档，<a href="https://docs.sglang.io/advanced_features/speculative_decoding.html">Speculative Decoding</a>；SpecForge <a href="https://docs.sglang.ai/SpecForge/concepts/EAGLE3.html">EAGLE3</a>。</li>
+    <li id="r27">SGLang 文档，<a href="https://docs.sglang.io/advanced_features/pd_disaggregation.html">PD Disaggregation</a>，2026-11 更新。</li>
+    <li id="r28">SGLang 文档，<a href="https://docs.sglang.io/docs/advanced_features/epd_disaggregation">EPD Disaggregation</a>，2026-11-16。</li>
+    <li id="r29">LMSYS，<a href="https://www.lmsys.org/blog/2026-11-11-unified-memory/">Unified Memory</a>，2026-11-11。</li>
+    <li id="r30">SGLang 文档，<a href="https://docs.sglang.io/docs/advanced_features/kv_cache_sharing">KV Cache Sharing</a>，2026-11-16。</li>
+    <li id="r31">SGLang 文档，Pipeline Parallelism，及 LMSYS 2026-01-15 chunked pipeline 文章。</li>
+    <li id="r32"><a href="https://github.com/sgl-project/sglang/tree/main/sgl-router">sgl-router</a> README，2026-11 查阅。</li>
+    <li id="r33">NeurIPS 2024 论文页，<a href="https://proceedings.neurips.cc/paper_files/paper/2024/hash/724be4472168f31ba1c9ac630f15dec8-Abstract-Conference.html">SGLang</a>，Advances in Neural Information Processing Systems 37。</li>
+    <li id="r34">LMSYS，<a href="https://www.lmsys.org/blog/2024-01-17-sglang/">Fast and Expressive LLM Inference with RadixAttention and SGLang</a>，2024-01-17。</li>
+    <li id="r35">当前 main 的 <a href="https://docs.sglang.io/docs/advanced_features/server_arguments">Server Arguments</a>，以及 <code>engine.py</code>、<code>scheduler.py</code>、<code>tokenizer_manager.py</code>、<code>detokenizer_manager.py</code>。页大小默认 1；调度默认 <code>fcfs</code>，另有 <code>lpm</code>；<code>--tp-size</code>、<code>--pp-size</code>、<code>--ep-size</code> 默认都是 1。</li>
+    <li id="r36">LMSYS，<a href="https://www.lmsys.org/blog/2024-07-25-sglang-llama3/">Achieving Faster Open-Source Llama3 Serving with SGLang Runtime</a>，2024-07-25。前缀缓存在所有引擎上关闭。</li>
+  </ol>
+</section>
+
+<footer>
+  <p>本报告依据公开论文、仓库 README、官方文档和作者博客整理，供面试与技术选型使用。它不替代在目标模型和目标流量上的实测。仓库后续版本的默认后端、页大小和互斥功能以当时的文档为准。</p>
+</footer>
+</div>
+</body>
+</html>

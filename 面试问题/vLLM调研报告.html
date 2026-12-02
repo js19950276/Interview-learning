@@ -1,0 +1,799 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>vLLM 调研报告：为什么它成了默认的 LLM 服务引擎</title>
+<style>
+  :root {
+    --bg: #f3efe6;
+    --paper: #fbf8f2;
+    --ink: #1c1915;
+    --muted: #5e584e;
+    --faint: #8a8276;
+    --line: #e3dcd0;
+    --line-strong: #cfc6b6;
+    --accent: #9d341f;
+    --accent-soft: #f6e6df;
+    --green: #1d4a38;
+    --green-soft: #e5f0ea;
+    --blue: #1d3d5c;
+    --blue-soft: #e6eef6;
+    --amber: #8a5a12;
+    --amber-soft: #f8efd8;
+    --code: #241f1a;
+    --shadow: 0 1px 0 rgba(28, 25, 21, 0.04);
+    --serif: "Iowan Old Style", Palatino, "Palatino Linotype", "Songti SC", "Source Han Serif SC", serif;
+    --sans: "Avenir Next", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+    --mono: "SF Mono", "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+    --max: 1080px;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background:
+      radial-gradient(1200px 500px at 10% -10%, #efe4d4 0%, transparent 55%),
+      var(--bg);
+    color: var(--ink);
+    font-family: var(--sans);
+    font-size: 17px;
+    line-height: 1.7;
+  }
+  a { color: var(--accent); text-decoration-thickness: 1px; text-underline-offset: 3px; }
+  a:hover { color: #6e2415; }
+  .wrap { max-width: var(--max); margin: 0 auto; padding: 0 28px 96px; }
+  header.hero {
+    padding: 56px 0 28px;
+    border-bottom: 1px solid var(--line-strong);
+  }
+  .kicker {
+    font-family: var(--mono);
+    font-size: 12px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin: 0 0 14px;
+  }
+  h1 {
+    font-family: var(--serif);
+    font-weight: 560;
+    font-size: clamp(36px, 5vw, 56px);
+    line-height: 1.12;
+    letter-spacing: -0.02em;
+    margin: 0 0 18px;
+  }
+  .lede {
+    font-size: 19px;
+    color: var(--muted);
+    max-width: 780px;
+    margin: 0 0 22px;
+  }
+  .meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 18px;
+    color: var(--faint);
+    font-size: 13px;
+    font-family: var(--mono);
+  }
+  nav.toc {
+    margin: 28px 0 8px;
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 18px 20px 8px;
+    box-shadow: var(--shadow);
+  }
+  nav.toc strong {
+    display: block;
+    font-size: 12px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--faint);
+    margin-bottom: 8px;
+  }
+  nav.toc ol {
+    margin: 0;
+    padding: 0 0 8px 18px;
+    columns: 2;
+    column-gap: 32px;
+  }
+  nav.toc li { margin: 4px 0; break-inside: avoid; }
+  nav.toc a { color: var(--ink); text-decoration: none; font-size: 14.5px; }
+  nav.toc a:hover { color: var(--accent); }
+  section { padding: 36px 0 8px; }
+  h2 {
+    font-family: var(--serif);
+    font-size: 30px;
+    font-weight: 560;
+    letter-spacing: -0.02em;
+    margin: 0 0 14px;
+    padding-top: 12px;
+  }
+  h3 {
+    font-family: var(--serif);
+    font-size: 22px;
+    font-weight: 560;
+    margin: 28px 0 8px;
+  }
+  h4 { font-size: 16px; margin: 20px 0 6px; }
+  p { margin: 0 0 14px; }
+  ul, ol { margin: 0 0 14px; padding-left: 1.25em; }
+  li { margin: 4px 0; }
+  .callout {
+    border-left: 3px solid var(--accent);
+    background: var(--accent-soft);
+    padding: 14px 16px;
+    border-radius: 0 12px 12px 0;
+    margin: 16px 0 18px;
+  }
+  .callout.green { border-color: var(--green); background: var(--green-soft); }
+  .callout.blue { border-color: var(--blue); background: var(--blue-soft); }
+  .callout.amber { border-color: var(--amber); background: var(--amber-soft); }
+  .callout p:last-child { margin-bottom: 0; }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+    margin: 16px 0 20px;
+  }
+  .grid.two { grid-template-columns: repeat(2, 1fr); }
+  .card {
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 14px 14px 12px;
+    box-shadow: var(--shadow);
+  }
+  .card .n {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--accent);
+    letter-spacing: 0.08em;
+  }
+  .card h3 { margin: 4px 0 6px; font-size: 18px; }
+  .card p { margin: 0; color: var(--muted); font-size: 14.5px; }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 12px 0 20px;
+    font-size: 14.5px;
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    overflow: hidden;
+  }
+  th, td {
+    text-align: left;
+    vertical-align: top;
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--line);
+  }
+  th {
+    background: #f6f1e7;
+    font-weight: 620;
+    font-size: 13px;
+    letter-spacing: 0.02em;
+  }
+  tr:last-child td { border-bottom: 0; }
+  code, .mono { font-family: var(--mono); font-size: 0.88em; }
+  pre {
+    background: var(--code);
+    color: #f4efe6;
+    padding: 14px 16px;
+    border-radius: 12px;
+    overflow-x: auto;
+    font-family: var(--mono);
+    font-size: 13px;
+    line-height: 1.55;
+    margin: 10px 0 18px;
+  }
+  pre code { color: inherit; font-size: inherit; }
+  figure {
+    margin: 16px 0 20px;
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 16px;
+    overflow-x: auto;
+  }
+  figcaption {
+    color: var(--muted);
+    font-size: 13.5px;
+    margin-top: 8px;
+  }
+  .src { color: var(--faint); font-size: 13px; }
+  sup a { text-decoration: none; color: var(--accent); font-family: var(--mono); font-size: 11px; }
+  .refs li { margin: 8px 0; font-size: 14.5px; }
+  .pill {
+    display: inline-block;
+    border: 1px solid var(--line-strong);
+    border-radius: 999px;
+    padding: 1px 8px;
+    font-size: 12px;
+    color: var(--muted);
+    background: #fff;
+  }
+  footer {
+    margin-top: 48px;
+    padding-top: 18px;
+    border-top: 1px solid var(--line-strong);
+    color: var(--faint);
+    font-size: 13px;
+  }
+  .blocks { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; }
+  .blk {
+    min-width: 72px;
+    border-radius: 8px;
+    padding: 8px 8px 6px;
+    font-family: var(--mono);
+    font-size: 12px;
+    line-height: 1.35;
+    border: 1px solid var(--line-strong);
+    background: #fff;
+  }
+  .blk b { display: block; font-size: 11px; letter-spacing: 0.04em; color: var(--faint); font-weight: 600; }
+  .blk.full { background: var(--blue-soft); border-color: #b7cbe0; }
+  .blk.part { background: var(--amber-soft); border-color: #e4d0a4; }
+  .blk.free { background: #f7f4ee; color: var(--faint); }
+  .blk.share { background: var(--green-soft); border-color: #b7d4c6; }
+  .arrow {
+    align-self: center;
+    color: var(--faint);
+    font-family: var(--mono);
+    font-size: 13px;
+  }
+  .flow {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+    margin: 8px 0 4px;
+  }
+  .flow .step {
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 10px 10px 8px;
+    font-size: 13.5px;
+  }
+  .flow .step em {
+    display: block;
+    font-style: normal;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--accent);
+    letter-spacing: 0.06em;
+    margin-bottom: 4px;
+  }
+  @media (max-width: 800px) {
+    nav.toc ol, .grid, .grid.two, .flow { columns: 1; grid-template-columns: 1fr; }
+    .wrap { padding: 0 16px 64px; }
+    body { font-size: 16px; }
+  }
+  @media print {
+    body { background: white; }
+    nav.toc { break-after: page; }
+    a { color: inherit; }
+    pre, figure, table { break-inside: avoid; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="hero">
+  <p class="kicker">Interview notes · Inference systems · 2026-11-20</p>
+  <h1>vLLM 为什么成了默认的 LLM 服务引擎</h1>
+  <p class="lede">一份面向实现的调研。vLLM 的核心不是“某个 CUDA kernel 更快”，而是把 KV Cache 当成操作系统里的虚拟内存来管，再让调度器、前缀缓存、CUDA Graph 和模型执行围着同一套分页块转。这份报告按论文、官方架构文档和 2026 年 11 月的 v0.34.0 来写。</p>
+  <div class="meta">
+    <span>仓库 vllm-project/vllm</span>
+    <span>Apache-2.0</span>
+    <span>约 97.2k stars · 25.1k forks</span>
+    <span>最新稳定版 v0.34.0 · 2026-11-16</span>
+    <span>起源 UC Berkeley Sky Lab · 商业公司 Inferact</span>
+  </div>
+</header>
+
+<nav class="toc">
+  <strong>目录</strong>
+  <ol>
+    <li><a href="#conclusion">先说结论</a></li>
+    <li><a href="#what">它是什么</a></li>
+    <li><a href="#why">为什么现在被广泛使用</a></li>
+    <li><a href="#good">好在哪里</a></li>
+    <li><a href="#bottleneck">瓶颈在显存，不在算力口号</a></li>
+    <li><a href="#paged">PagedAttention 怎么做</a></li>
+    <li><a href="#batch">Continuous Batching 与调度</a></li>
+    <li><a href="#arch">一次请求在代码里怎么走</a></li>
+    <li><a href="#prefix">前缀缓存怎么实现</a></li>
+    <li><a href="#rest">其余优化怎么叠在一起</a></li>
+    <li><a href="#now">2026 年的引擎：v0.34</a></li>
+    <li><a href="#choose">和别的引擎怎么选</a></li>
+    <li><a href="#interview">面试口径：V0 和 V1</a></li>
+    <li><a href="#limits">局限与升级坑</a></li>
+    <li><a href="#refs">来源</a></li>
+  </ol>
+</nav>
+
+<section id="conclusion">
+  <h2>先说结论</h2>
+  <div class="callout">
+    <p>vLLM 被用得多，是因为它同时解决了三件生产上绕不开的事：同一张卡上能塞进更多并发请求，换一行 <code>base_url</code> 就能接上已有的 OpenAI 客户端，以及 Llama、Qwen、DeepSeek、多模态和 MoE 都能在同一套服务进程里跑起来。吞吐的根子是 KV Cache 的分页管理，调度和内核是围着这块内存转的。</p>
+  </div>
+  <p>2023 年 6 月，Berkeley 的发布博客用 ShareGPT 请求长度、LLaMA-7B / A10G 和 LLaMA-13B / A100 40GB，报出相对 HuggingFace Transformers 最高约 24 倍吞吐、相对当时的 Text Generation Inference（TGI）最高约 3.5 倍。<sup><a href="#r2">2</a></sup> 同年 SOSP 论文把对照换成真正的服务系统 FasterTransformer 和 Orca，在相近延迟下吞吐提高 2–4 倍，序列更长、模型更大、解码算法更复杂时优势更明显。<sup><a href="#r3">3</a></sup> 这两个数字要分开记：24 倍是相对“把训练库拿来做服务”的差距，2–4 倍才是相对当时最好的服务系统。</p>
+  <p>到 2026 年 11 月，仓库约 97.2k star、25.1k fork，最新稳定版是 11 月 16 日的 v0.34.0。<sup><a href="#r1">1</a></sup><sup><a href="#r9">9</a></sup> V0 引擎已在 v0.11.0 从代码里删干净，线上默认就是 V1。<sup><a href="#r8">8</a></sup> 面试里如果还把“prefill 和 decode 分两个阶段调度、block 固定 16”当成现状，口径已经过时。</p>
+</section>
+
+<section id="what">
+  <h2>它是什么</h2>
+  <p>vLLM 是一个 LLM 推理与在线服务引擎。仓库自己的定位是 “high-throughput and memory-efficient inference and serving engine for LLMs”。<sup><a href="#r1">1</a></sup> 它对外有两条入口：</p>
+  <ul>
+    <li>离线：Python 里的 <code>LLM.generate()</code>，代码在 <code>vllm/entrypoints/llm.py</code>。</li>
+    <li>在线：<code>vllm serve &lt;model&gt;</code>，提供 OpenAI 兼容 HTTP API，另外还有 Anthropic Messages API 和 gRPC。CLI 在 <code>vllm/entrypoints/cli/main.py</code>。<sup><a href="#r5">5</a></sup></li>
+  </ul>
+  <p>项目 2023 年出自 UC Berkeley Sky Computing Lab（Ion Stoica 的实验室），核心算法是 Woosuk Kwon、Zhuohan Li 等人的 PagedAttention，论文发表在 SOSP 2023。<sup><a href="#r2">2</a></sup><sup><a href="#r3">3</a></sup> 2026 年 1 月 22 日，核心维护者 Simon Mo、Woosuk Kwon、Kaichao You、Roger Wang 等人成立 Inferact，宣布 1.5 亿美元种子轮、8 亿美元估值，由 a16z 与 Lightspeed 联合领投。开源协议仍是 Apache-2.0，公司声明引擎优化会回到上游。<sup><a href="#r11">11</a></sup><sup><a href="#r12">12</a></sup><sup><a href="#r13">13</a></sup></p>
+  <div class="grid">
+    <div class="card">
+      <div class="n">01 · 出身</div>
+      <h3>一篇系统论文</h3>
+      <p>SOSP 2023。把操作系统的分页、引用计数和写时复制搬到 GPU 上的 KV Cache。</p>
+    </div>
+    <div class="card">
+      <div class="n">02 · 形态</div>
+      <h3>库 + 服务进程</h3>
+      <p>既能当 Python 库做离线批量生成，也能当常驻服务接 HTTP。调度、缓存、执行分成多个进程。</p>
+    </div>
+    <div class="card">
+      <div class="n">03 · 现在</div>
+      <h3>硬件插件化的引擎</h3>
+      <p>NVIDIA、AMD、Intel GPU 与 x86/ARM/PowerPC CPU 是一等支持，TPU、Gaudi、Ascend 等走插件。<sup><a href="#r1">1</a></sup></p>
+    </div>
+  </div>
+</section>
+
+<section id="why">
+  <h2>为什么现在被广泛使用</h2>
+  <p>星标高只说明关注度。生产里选它，通常是下面几件事叠在一起。</p>
+
+  <h3>吞吐来自“能同时留下多少请求”</h3>
+  <p>自回归解码每步只生成一个 token，单请求是访存瓶颈：权重和不断变长的 KV Cache 要从显存读上来，算力吃不满。把很多请求组成一个 batch，同一份权重服务多个 query，GPU 才划算。batch 能做多大，取决于 KV Cache 还剩多少显存。vLLM 把这块显存的浪费压到大约一个 block 以内，batch 就能做大，吞吐跟着上去。<sup><a href="#r3">3</a></sup> 这是它和“再写一个 FlashAttention”不同的地方：Attention kernel 解决单次计算，PagedAttention 解决能同时算多少个请求。</p>
+
+  <h3>接入成本几乎是换一个地址</h3>
+  <p><code>vllm serve</code> 直接暴露 <code>/v1/chat/completions</code>、<code>/v1/completions</code> 这一类 OpenAI 形状的接口，已有 SDK 把 <code>base_url</code> 指过来就能跑。工具调用、reasoning parser、结构化输出也在同一条服务路径上。<sup><a href="#r1">1</a></sup> 对应用团队来说，这比“性能纸面高、但要重写客户端”更容易落地。</p>
+
+  <h3>模型和硬件的覆盖面是默认选项</h3>
+  <p>README 列出的能力包括：分页 KV、continuous batching、chunked prefill、prefix caching、分段与完整 CUDA Graph、多种量化（FP8、MXFP8/MXFP4、NVFP4、INT8/INT4、GPTQ、AWQ、GGUF、compressed-tensors、ModelOpt、TorchAO），以及 FlashAttention、FlashInfer、TRTLLM-GEN、FlashMLA、Triton 等 attention 后端，MoE 则走 CUTLASS、TRTLLM-GEN、CuTeDSL。<sup><a href="#r1">1</a></sup> Inferact 在 2026 年 1 月的公告里写的是 500 多种模型架构、200 多种加速器。<sup><a href="#r13">13</a></sup> 新模型出来后，硬件厂商和模型厂商会直接往这个仓库提 kernel，所以“第一天能跑”本身就是网络效应。</p>
+
+  <h3>有名字的生产用户，和一份可引用的规模</h3>
+  <p>vLLM 自己在 2025 年 12 月的大规模服务博文里写道，生产用户包括 Meta、LinkedIn、Red Hat、Mistral、Hugging Face，并被放进 SemiAnalysis 的 InferenceMax 基准。<sup><a href="#r10">10</a></sup> a16z 在领投公告里写：任一时刻大约有 40 万张以上 GPU 在跑 vLLM（“that we know of”），贡献者超过 2000，核心开发 50 人以上，生产用户包括 Meta、Google、Character.ai。<sup><a href="#r11">11</a></sup> TechCrunch 引述 CEO Simon Mo 对 Bloomberg 的话：Amazon 云服务和购物应用也在用。<sup><a href="#r12">12</a></sup> 40 万张 GPU 是投资方口径，不是独立审计数字，引用时要带上出处。</p>
+
+  <h3>优化默认打开，而不是一份调参手册</h3>
+  <p>V1 的设计目标里有一条是 zero config：chunked prefill、prefix caching 默认开启。<sup><a href="#r4">4</a></sup><sup><a href="#r7">7</a></sup> 前缀缓存在命中率 0% 时吞吐下降不到 1%，所以可以常开；命中率高时吞吐可以到数倍。<sup><a href="#r4">4</a></sup> 对大多数团队，这意味着不用先成为推理系统专家就能拿到论文里那一类收益的现代版本。</p>
+</section>
+
+<section id="good">
+  <h2>好在哪里</h2>
+  <p>把“好”拆开，避免把所有优点都归到 PagedAttention 一个词上。</p>
+  <table>
+    <thead>
+      <tr><th>层面</th><th>它具体好在哪</th><th>你能观察到的结果</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>显存</td>
+        <td>KV 按固定大小的 block 按需分配，物理上不必连续。外部碎片消失，内部碎片被限制在最后一个 block。</td>
+        <td>同样的卡上并发序列更多。论文里旧系统实际只用到 KV 显存的 20.4%–38.2%。</td>
+      </tr>
+      <tr>
+        <td>共享</td>
+        <td>物理 block 带引用计数。并行采样、beam search、相同前缀可以共享 block，写入时按 block 做 copy-on-write。</td>
+        <td>一个 prompt 出 n 条结果时，prompt 的 KV 只存一份。</td>
+      </tr>
+      <tr>
+        <td>调度</td>
+        <td>每个 step 按 token 预算重新组 batch。结束的请求马上退出，新请求下一个 step 就能进来。decode 优先，长 prefill 被切块。</td>
+        <td>GPU 少空转；inter-token latency 不被一条超长 prompt 拖死。</td>
+      </tr>
+      <tr>
+        <td>CPU</td>
+        <td>API、分词、多模态预处理和 EngineCore 分成进程，用 ZeroMQ 通信。Worker 只收增量 diff。输入张量持久化，按差量更新。</td>
+        <td>小模型在 H100 上单步可能只有约 5 ms，CPU 开销曾经是天花板。V1 相对 V0 最高约 1.7 倍吞吐，主要来自砍 CPU，kernel 几乎没变。<sup><a href="#r4">4</a></sup></td>
+      </tr>
+      <tr>
+        <td>正确性</td>
+        <td>分页、前缀缓存、投机解码的目标都是不改变采样分布。抢占用重算，前缀缓存命中的部分可以立刻接上。</td>
+        <td>服务优化和模型输出可以分开验收。</td>
+      </tr>
+      <tr>
+        <td>工程</td>
+        <td>OpenAI 兼容、LoRA、量化、张量/流水线/专家/数据并行、PD 分离、检查点恢复都在同一仓库。</td>
+        <td>一个团队不用为“能服务”和“能上生产”维护两套栈。</td>
+      </tr>
+    </tbody>
+  </table>
+  <div class="callout green">
+    <p>一句话：vLLM 把 LLM 服务做成了一个内存系统。Scheduler 决定这一步谁前进多少 token，KV Cache Manager 决定这些 token 的 block 从哪来，Model Runner 只看见一张逻辑到物理的 block table，然后去跑 attention。</p>
+  </div>
+</section>
+
+<section id="bottleneck">
+  <h2>瓶颈在显存，不在算力口号</h2>
+  <p>Transformer 一次生成可以拆成两段计算。<sup><a href="#r3">3</a></sup></p>
+  <ul>
+    <li><strong>Prefill。</strong> 把整段 prompt 并行算完，写出每个 token 的 Key/Value。计算密集，GPU 算力利用率高。用户感受到的是 TTFT（time to first token）。</li>
+    <li><strong>Decode。</strong> 之后每个 step 只新增一个 token。Query 是一个向量，要和历史上所有 Key 做注意力，再把新的 K/V 追加进缓存。这一步是访存密集。用户感受到的是 ITL（inter-token latency）或 TPOT（time per output token）。</li>
+  </ul>
+  <p>论文用一张 13B 模型、A100 40GB 的内存账说明主次：大约 65% 是常驻权重，接近 30% 是随请求变化的 KV Cache，激活只占一小块。<sup><a href="#r3">3</a></sup> 权重减不掉（除非量化或换更小的模型），激活是临时的，所以<strong>同一时刻能服务多少请求，几乎由 KV Cache 怎么分配决定</strong>。</p>
+  <p>KV Cache 有三个别的张量没有的特点：长度事先不知道，随生成增长，请求结束就整段作废。早期服务系统为了满足深度学习框架“张量必须连续”的要求，按最大长度（比如 2048）为每个请求预留一整块连续显存。论文把由此产生的浪费分成三类：<sup><a href="#r3">3</a></sup></p>
+  <ol>
+    <li><strong>Reserved。</strong> 还没生成的未来 token，位置已经被占住。这段内存最终会用到，但在用到之前别人用不了。</li>
+    <li><strong>Internal fragmentation。</strong> 真实输出比 max length 短，多出来的槽在请求结束后才知道是浪费。</li>
+    <li><strong>External fragmentation。</strong> 每段预留长度不同，分配器（类似 buddy）留下的洞，谁也放不进去。</li>
+  </ol>
+  <p>剖析结果是：旧系统里只有 20.4%–38.2% 的 KV 显存真正存着 token 状态，有效内存最低可以到 20.4%。<sup><a href="#r3">3</a></sup> 压缩整理理论上能消碎片，但 KV 太大，在延迟敏感的服务里来回搬不现实。连续布局还有第二个后果：并行采样和 beam search 里多条序列共享前缀，却因为各占一块连续张量而无法共享，只能复制。</p>
+  <p>Orca 已经把调度从“请求级”改成“迭代级”：每个 decode step 结束后，完成的序列离开，新请求可以加入，不用等整个 batch 里最长的那条跑完。<sup><a href="#r3">3</a></sup> 计算浪费减小了，batch 仍然被内存卡住。vLLM 要补的就是这一层。</p>
+</section>
+
+<section id="paged">
+  <h2>PagedAttention 怎么做</h2>
+  <p>类比直接来自操作系统。进程看到的是连续虚拟地址，物理页可以散落在内存里，页表负责翻译。PagedAttention 里：<sup><a href="#r3">3</a></sup></p>
+  <table>
+    <thead>
+      <tr><th>操作系统</th><th>vLLM</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>进程</td><td>一条序列（prompt + 已生成 token）</td></tr>
+      <tr><td>字节</td><td>token 的 K/V</td></tr>
+      <tr><td>页</td><td>KV block，固定装 B 个 token</td></tr>
+      <tr><td>页表</td><td>block table：逻辑 block → 物理 block，外加已填充个数</td></tr>
+      <tr><td>fork + copy-on-write</td><td>并行采样 / beam search 共享物理 block，写入时才复制那一块</td></tr>
+    </tbody>
+  </table>
+
+  <h3>逻辑块和物理块</h3>
+  <p>每个请求的 KV 在逻辑上从左到右填。Worker 启动时向 GPU 要一大块显存，切成等长的物理 block，放进一个池子。需要新 token 而最后一个逻辑 block 已满时，才从池子里拿一个物理 block，把映射写进 block table。相邻的逻辑 block 在物理上不必相邻。<sup><a href="#r3">3</a></sup></p>
+  <figure>
+    <div class="blocks">
+      <div class="blk full"><b>逻辑 0</b>物理 7<br>16/16</div>
+      <div class="blk full"><b>逻辑 1</b>物理 1<br>16/16</div>
+      <div class="blk part"><b>逻辑 2</b>物理 3<br>5/16</div>
+      <div class="arrow">→ 按需</div>
+      <div class="blk free"><b>空闲池</b>2, 4, 5, 8…</div>
+    </div>
+    <figcaption>一条 37 token 的序列，block 大小 16：两块满的，第三块只用了 5 个槽。浪费不超过一块。物理编号可以是任意空闲块。图中的 16 是论文时代的典型粒度；v0.34 起 CUDA 默认 block 大小改成 64，见后文。</figcaption>
+  </figure>
+  <p>Attention 改成按块算。位置 i 的 query 不再假设 K/V 是一整条连续张量，而是沿着 block table 找到每一块物理地址，对块内的 Key 做分数，再对对应的 Value 做加权。论文把标准 attention 写成块形式：第 i 个 token 的输出是各 value block 乘上对应注意力权重。<sup><a href="#r3">3</a></sup> Kernel 要多一次间接寻址，换来的是分配器可以像页式内存一样工作。</p>
+  <p>Block 里可以按“所有层、所有头的 K/V 放在同一个 block”来组织，也可以每层每头各有自己的 block 和 block table。论文说两种性能没有差别，实现上选了后者，因为更好写。<sup><a href="#r3">3</a></sup> 今天的代码里，具体布局还要看 attention 后端（FlashAttention、FlashInfer、MLA 等），block table 这层抽象还在。</p>
+
+  <h3>浪费为什么能压到一块以内</h3>
+  <p>分配规则很紧：从左到右填，前面的块满了才分配下一块。于是一条序列上，未使用的槽只出现在最后一块里。请求结束，这些块回到池子，下一条序列可以立刻占用。<sup><a href="#r3">3</a></sup> 所有块一样大，外部碎片也没有了。论文把这称为 near-zero waste。内部碎片的上限是 <code>block_size - 1</code> 个 token，所以 block 越大，kernel 一次能扫的位置越多、硬件更好用，平均浪费也越高。这个权衡在论文第 7.2 节专门测过。<sup><a href="#r3">3</a></sup></p>
+
+  <h3>引用计数和写时复制</h3>
+  <p>一个物理 block 可以被多条序列的逻辑 block 指到。每块有 <code>ref_cnt</code>。<sup><a href="#r3">3</a></sup></p>
+  <ul>
+    <li><strong>并行采样。</strong> 同一个 prompt 要出多条 completion。Prompt 的逻辑块都映射到同一组物理块，引用计数大于 1。生成阶段两条序列开始写出不同 token。谁先要写最后那块共享块，vLLM 就新分配一块、把内容拷过去、把引用计数减一。另一条发现引用计数已经是 1，就地写。除了最后一块，prompt 的 KV 全程一份。</li>
+    <li><strong>Beam search。</strong> 共享关系会随步变化，像一棵进程树。落选的 beam 释放逻辑块，引用计数归零的物理块回收。旧系统要在候选之间大段拷贝 KV；vLLM 只在“新 token 落在一块仍被共享的旧块里”时拷一块。</li>
+    <li><strong>共享前缀。</strong> 论文已经写了系统提示这种场景：服务方可以预先留下一组物理块，用户请求的逻辑块直接映射过去，prefill 只算用户自己的那一段。这就是后来 Automatic Prefix Caching 的前身，只是当时还是“管理员预先声明的前缀”，还不是对任意请求自动做哈希匹配。</li>
+  </ul>
+  <div class="callout blue">
+    <p>Kernel 不理解“这两条请求是不是兄弟”。它只拿到一张逻辑块到物理块的表。共享、复制、回收都发生在 block manager，所以不同解码策略可以进同一个 batch。这是论文强调的一点：旧系统做不到把这些访问模式放在一起高效跑。<sup><a href="#r3">3</a></sup></p>
+  </div>
+
+  <h3>和调度绑在一起的抢占</h3>
+  <p>分页解决布局，但请求仍可能把池子要光。vLLM 从一开始就是 block 级管理和可抢占调度一起设计的。<sup><a href="#r3">3</a></sup> 当前版本（V1）的策略是：<sup><a href="#r5">5</a></sup><sup><a href="#r7">7</a></sup></p>
+  <ol>
+    <li>某个 running 请求拿不到新 block。</li>
+    <li>按策略挑牺牲者。默认 FCFS：最后进入 running 的请求被抢占。Priority 策略则抢优先级数值最大（优先级最低）、到达更晚的那条。</li>
+    <li>释放它的 KV block，进度清掉，放回 waiting 队列。FCFS 下放回队首。</li>
+    <li>再次被调度时<strong>重算</strong>，而不是从 CPU 把 KV 换回 GPU。前缀缓存或 KV connector 可以恢复其中一段，剩下的重新 prefill。</li>
+  </ol>
+  <p>V1 默认抢占模式是 <code>RECOMPUTE</code>。官方说明是：在 V1 架构里重算比重换到 CPU 开销更低。<sup><a href="#r7">7</a></sup> 重算会拉高端到端延迟，Prometheus 里可以看抢占次数。缓解手段是给 KV 留更多内存、降低 <code>max_num_seqs</code> 或 <code>max_num_batched_tokens</code>，或者加大 TP/PP，让每张卡上的权重更小、KV 池更大。</p>
+</section>
+
+<section id="batch">
+  <h2>Continuous Batching 与调度</h2>
+  <h3>静态 batch 浪费在哪</h3>
+  <p>训练式的静态 batch 是：凑满 N 条，一起 prefill，一起 decode，全部结束才接下一批。三条请求分别生成 20、80、400 个 token 时，前两条结束后 GPU 仍被第三条占着，batch 槽是空的，新请求还在门外等。长度不同还要 pad，算力和显存一起浪费。</p>
+  <p>Iteration-level scheduling（Orca，也叫 continuous batching）把决策粒度改成一个模型 step：这一步结束，完成的序列退出，等待队列里的请求可以补进来。新请求最多等一个 step。<sup><a href="#r3">3</a></sup></p>
+
+  <h3>V0 的做法，和 V1 为什么改掉</h3>
+  <p>V0 时代实现简单：一个 step 要么是 prefill，要么是 decode。Decode 走专门的 PagedAttention kernel，prefill 借用 xFormers 或 FlashAttention。功能能工作，但 chunked prefill、前缀缓存、投机解码是分别接上去的，组合起来代码和 CPU 开销都变重。前缀缓存在 V0 默认关闭，因为命中率低时 CPU 开销会把吞吐打下去。<sup><a href="#r4">4</a></sup></p>
+  <p>V1（2025 年 1 月 27 日 alpha，随后成为默认；v0.11.0 删除 V0）把调度器收成一张表：<code>{request_id: num_tokens}</code>。没有单独的 prefill 阶段和 decode 阶段。每条请求只记录“已经算完多少 token”和“这一步还要前进多少 token”。Prompt token 和生成 token 用同一套记账。<sup><a href="#r4">4</a></sup><sup><a href="#r5">5</a></sup></p>
+  <p>每个 step 的预算是 <code>max_num_batched_tokens</code>。官方描述的填充顺序是：<sup><a href="#r7">7</a></sup></p>
+  <ol>
+    <li>先把所有正在 decode 的请求放进预算。Decode 优先，ITL 更稳。</li>
+    <li>预算还剩，再从 waiting 里取 prefill。</li>
+    <li>一条 prefill 放不下，就把它切成几块，跨多个 step 算完。这就是 chunked prefill，V1 里默认开启。</li>
+  </ol>
+  <p>同一条 batch 里因此可以同时有“只前进 1 个 token 的 decode”和“前进几百个 token 的 prefill 切片”。GPU 上，decode 的访存和 prefill 的计算叠在同一次 forward 里，利用率更好。代价是这条 batch 的 kernel 必须能处理混合长度，所以 V1 把 FlashAttention 3 当作关键后端：动态、prefill 与 decode 混在一起时仍然要快。<sup><a href="#r4">4</a></sup></p>
+  <p>调 <code>max_num_batched_tokens</code> 就是在 TTFT 和 ITL 之间搬权重：<sup><a href="#r7">7</a></sup></p>
+  <ul>
+    <li>较小（例如 2048）：prefill 切片小，decode 少被拖住，ITL 更好。</li>
+    <li>较大：一步能消化更多 prompt token，TTFT 更好。官方建议小模型配大卡时，吞吐取向可以把预算设到 8192 以上。</li>
+    <li>设成等于 <code>max_model_len</code>，行为接近 V0 那种“一条 prompt 尽量一次算完”，但 decode 仍然优先。</li>
+  </ul>
+  <p>Chunked prefill 关掉时，<code>max_num_batched_tokens</code> 必须大于 <code>max_model_len</code>，否则进程启动就会失败。<sup><a href="#r7">7</a></sup></p>
+</section>
+
+<section id="arch">
+  <h2>一次请求在代码里怎么走</h2>
+  <p>下面是当前文档里的 V1 多进程结构。理解它，是为了看清“优化”落在哪一个进程，而不是把所有加速都叫 kernel。<sup><a href="#r5">5</a></sup></p>
+
+  <figure>
+    <div class="flow">
+      <div class="step"><em>01 · API SERVER</em>HTTP、分词、多模态加载、把结果流回客户端。默认 1 个进程；开数据并行时默认个数等于 DP。</div>
+      <div class="step"><em>02 · ENGINE CORE</em>调度器、KV Cache、忙循环。每个 DP rank 一个。通过 ZMQ 和所有 API Server 多对多相连。</div>
+      <div class="step"><em>03 · GPU WORKER</em>一张卡一个进程。加载权重、准备输入、跑 forward。个数 = DP × PP × TP。</div>
+      <div class="step"><em>04 · DP COORDINATOR</em>仅当 DP &gt; 1。负责 DP 之间的负载，以及 MoE 需要的同步 forward。</div>
+    </div>
+    <figcaption>单机 4 卡、<code>vllm serve -tp 4</code>：1 个 API + 1 个 EngineCore + 4 个 Worker = 6 个进程。8 卡 <code>-tp 2 -dp 4</code>：4 + 4 + 8 + 1 = 17 个进程。CPU 核要按这个数留，不能只按 GPU 数估。<sup><a href="#r5">5</a></sup></figcaption>
+  </figure>
+
+  <h3>一步里面发生什么</h3>
+  <ol>
+    <li><strong>API Server</strong> 收到聊天请求，做模板和分词。图片会先变成像素张量。V1 把多模态预处理放到不阻塞 GPU 的进程里，并用哈希做预处理缓存；同一张图再次出现时不必重做。<sup><a href="#r4">4</a></sup> 请求经 ZMQ 交给 EngineCore。</li>
+    <li><strong>Scheduler</strong>（<code>vllm/v1/core/sched/scheduler.py</code>）在 token 预算里决定每条请求前进几个 token。新请求先问 KV Cache Manager：这段前缀里哪些整块已经算过。</li>
+    <li><strong>KV Cache Manager</strong> 增加命中块的引用计数，把它们从空闲队列摘掉，避免本步被淘汰；再从空闲队列头部拿出新块。拿不到就抢占。</li>
+    <li><strong>Worker</strong> 上的 Model Runner 准备这一步的输入。V1 用 Persistent Batch：输入张量留在原地，只把本步的差量写进去，并用 NumPy 而不是纯 Python 做更新。<sup><a href="#r4">4</a></sup> Worker 侧缓存请求状态，EngineCore 只广播增量，所以调度器不必再和 Worker 0 挤在同一个进程里。单卡和多卡走同一套 Worker 逻辑。</li>
+    <li><strong>Forward。</strong> 权重计算（GEMM、MoE）走编译过的图；attention 按 block table 读取不连续的 KV。新算出的 K/V 写入本步分配好的槽。</li>
+    <li><strong>Sample。</strong> 按温度、top-p 等参数取出 token。投机解码打开时，这里先验证 draft token，接受的留下，拒绝的位置重采样。</li>
+    <li>token id 回到 API Server，反分词后按 SSE 流式写回。请求结束，引用计数归零的块进入空闲队列。</li>
+  </ol>
+
+  <h3>Async scheduling：CPU 提前准备下一步</h3>
+  <p><code>vllm/v1/core/sched/async_scheduler.py</code> 让 CPU 在 GPU 跑第 N 步时就去排第 N+1 步。第 N 步还没采样出来的 token，用占位符先占上调度。<sup><a href="#r5">5</a></sup> 这是 V1 把 CPU 开销从关键路径上挪走的另一半。小模型、大卡上，forward 只有几毫秒，调度、组 batch、detokenize 如果串行做，GPU 会空等。官方在 V1 公告里点名 Llama-8B 在 H100 上单步可以低到约 5 ms，这就是要重叠的原因。<sup><a href="#r4">4</a></sup></p>
+  <p>异步调度有边界：如果一条请求在“输出还在飞行”时被抢占，正常情况下结果仍会送达；只有送达会破坏正确性时才丢掉，例如同一步里 <code>reset_prefix_cache</code> 把请求抢占又恢复。<sup><a href="#r5">5</a></sup></p>
+
+  <h3>类是怎么叠的</h3>
+  <p>每个 Worker 有一个 Model Runner，负责加载模型、准备张量、捕获 CUDA Graph。Model Runner 里有一个真正的 <code>torch.nn.Module</code>。配置收成一个 <code>VllmConfig</code> 往下传，避免每加一个功能就改一遍构造函数。<sup><a href="#r5">5</a></sup> v0.34.0 起 GPU 路径上的 Model Runner V1 已删除，只剩 Model Runner V2；环境变量 <code>VLLM_USE_V2_MODEL_RUNNER=0</code> 会在启动时直接失败。<sup><a href="#r9">9</a></sup></p>
+<pre>Client
+  → API Server          分词 / 多模态 / HTTP
+  → EngineCore          scheduler.py + KV cache manager
+  → GPU Worker × N      gpu_worker.py + Model Runner V2
+  → Sampler → 回 API    detokenize + stream</pre>
+</section>
+
+<section id="prefix">
+  <h2>前缀缓存怎么实现</h2>
+  <p>Automatic Prefix Caching（APC）缓存的是已经算完的 KV block。新请求的前缀若和某条旧请求相同，就跳过这段的 prefill。输出分布不变，所以官方把它称为几乎是免费的优化；OpenAI、Anthropic 的公开接口和 SGLang 都在做同类事情。<sup><a href="#r6">6</a></sup></p>
+  <p>vLLM 用哈希，而不是一棵 radix tree。每个<strong>已满</strong>的 block 的键是：<sup><a href="#r6">6</a></sup></p>
+  <ul>
+    <li>父块的哈希（于是第 3 块隐含了前面所有 token）；</li>
+    <li>本块的 token id 元组（降低碰撞时“只靠哈希”的风险）；</li>
+    <li>额外字段：LoRA id、多模态输入的哈希、多租户的 <code>cache_salt</code>。</li>
+  </ul>
+<pre>Block1: hash(parent=∅,     tokens=A gentle breeze stirred, extra)
+Block2: hash(parent=h1,    tokens=the leaves as children,  extra)
+Block3: hash(parent=h2,    tokens=laughed in the distance, extra)</pre>
+  <p>只缓存满块。两条请求前 10 个 token 相同、block 大小为 4 时，只能命中前 8 个 token，第 3 块里只重叠 2 个 token，整块重算。<sup><a href="#r6">6</a></sup> 这是和 SGLang RadixAttention 最值得对比的实现差别：vLLM 的匹配单位是 block，树可以按 token 边界切开。block 越大，哈希表更小、kernel 更友好，前缀要对齐的粒度也更粗。v0.34 把 CUDA 默认 block 从 16 改成 64 之后，这句话比以前重要。<sup><a href="#r9">9</a></sup></p>
+
+  <h3>数据结构为什么长这样</h3>
+  <p>V1 的 KV cache manager 在初始化时就把所有 <code>KVCacheBlock</code> 分配出来，放进一个 block pool，避免运行时再创建 Python 对象。块自身带前驱和后继指针，空闲队列是一条侵入式双向链表，从中间移到尾部是 O(1)，也不再套一层 <code>deque</code>。<sup><a href="#r6">6</a></sup> 另外两张表：哈希 → block id，request id → 它占用的 block id。V1 公告里说，这套结构加上少建临时对象，使得命中率 0% 时吞吐损失小于 1%，因此默认开启。<sup><a href="#r4">4</a></sup></p>
+  <p>一次新请求的分配顺序：<sup><a href="#r6">6</a></sup></p>
+  <ol>
+    <li><code>get_computed_blocks()</code>：按 prompt 的块哈希查已经算过的块。</li>
+    <li><code>allocate_slots()</code>：先 touch 命中块（引用计数 +1，若还在空闲队列里就摘掉）。</li>
+    <li>从空闲队列头部取新块。如果头块仍带着缓存哈希，这一取就等于淘汰它，别的请求不能再命中。</li>
+    <li>新块一旦被填满，立刻登记进缓存，这样同一个 batch 里的下一条请求也能复用。</li>
+  </ol>
+  <p>请求结束时，引用计数归零的块按<strong>逆序</strong>挂到空闲队列尾部。最后一块哈希覆盖的 token 更多，更不容易被别人复用，应该最先被淘汰。队列头就是 LRU。<sup><a href="#r6">6</a></sup></p>
+  <p>V1 的 block table 是只追加的。两条请求算出了内容相同的新满块时，V0 会发现重复、释放新块、把 block table 改指到旧块。V1 不允许把 <code>[0, 3]</code> 改成 <code>[0, 1]</code>，所以哈希键上会短暂存在重复块，等请求释放后才合并掉。<sup><a href="#r6">6</a></sup> 这是实现上的取舍：block table 稳定，调度和 CUDA Graph 更好做，缓存里会有短时间的重复。</p>
+
+  <h3>多模态和多租户</h3>
+  <p>图片在 token 序列里是一串占位符，光看 token id 无法区分两张不同的图。额外哈希里放进前端图像处理器给出的 image hash，占位符块才能区分。<sup><a href="#r6">6</a></sup> V1 还有一层 encoder cache：视觉嵌入先暂存，文本 prefill 可以切块跨 step，不必每个 step 重算视觉塔。<sup><a href="#r4">4</a></sup></p>
+  <p><code>cache_salt</code> 被注入第一块的哈希。只有约定了同一个 salt 的请求能互用缓存，用来挡住“靠 TTFT 变快猜测别人是否缓存过这段前缀”的计时侧信道。<sup><a href="#r6">6</a></sup></p>
+  <p>哈希算法从 v0.11 起默认 SHA-256。可选 <code>sha256_cbor</code>（跨语言、可复现）、<code>xxhash</code> / <code>xxhash_cbor</code>（更快，官方明确写了：非密码学哈希在多租户里有碰撞导致未定义行为甚至泄露的理论风险）。<sup><a href="#r6">6</a></sup></p>
+</section>
+
+<section id="rest">
+  <h2>其余优化怎么叠在一起</h2>
+  <p>分页和调度是骨架。生产吞吐还依赖下面这些层。它们在 V1 里被收成同一条执行循环，而不是各写各的旁路。<sup><a href="#r4">4</a></sup></p>
+
+  <h3>torch.compile 与 CUDA Graph</h3>
+  <p>Decode 的每一步都很短。如果每步都从 Python 逐个算子下发 kernel，启动开销会占掉大头。CUDA Graph 把一段 GPU 工作捕获成一张图，之后一次启动整段。整图捕获要求形状和分支固定，而 V1 的 batch 每步都在变：有的请求退出，有的 prefill 被切成不同长度，attention 的 block table 也在变。</p>
+  <p>V1 的做法是 piecewise CUDA graph，配合 <code>torch.compile</code>：把形状稳定、适合捕获的计算段（大量 GEMM）收成图，把必须动态的 attention 留在图外或换成专门的捕获方式。这样多数模型不用手写一整套融合 kernel，也能拿到图执行的收益。<sup><a href="#r4">4</a></sup> v0.11.0 把默认 CUDA Graph 模式改成 <code>FULL_AND_PIECEWISE</code>，细粒度 MoE 受益更明显，只支持 piecewise 的模型仍能跑。<sup><a href="#r8">8</a></sup></p>
+  <p>优化级别是 <code>-O0</code> 到 <code>-O3</code>：<sup><a href="#r7">7</a></sup></p>
+  <ul>
+    <li><code>-O0</code>：不做这些优化，启动最快。</li>
+    <li><code>-O1</code>：简单编译、快速融合、PIECEWISE 图。</li>
+    <li><code>-O2</code>：默认。更多编译范围和融合，图模式是 FULL_AND_PIECEWISE。</li>
+    <li><code>-O3</code>：目前与 <code>-O2</code> 相同，留给以后更贵的实验优化。</li>
+  </ul>
+  <p>编译结果缓存在 <code>VLLM_CACHE_ROOT</code>（默认 <code>~/.cache/vllm</code>），可以打进镜像。模型、配置、相关环境变量、PyTorch 构建或 GPU 型号一变，缓存就失效。<code>--enforce-eager</code> 会跳过编译和图捕获，启动最快，稳态 decode 会变慢，适合开发时把“启动时间”和“内核时间”拆开看。<sup><a href="#r7">7</a></sup></p>
+
+  <h3>投机解码</h3>
+  <p>Decode 访存量大、每步 token 少。投机解码让一个便宜的 draft 一次提出多个 token，目标模型用一次 forward 验证。接受的 token 留下，拒绝的位置按目标分布重采样，目标是分布不变、只缩短步数。<sup><a href="#r14">14</a></sup> V1 alpha 发布时还不支持投机解码；随后补上了 n-gram、suffix、EAGLE、MTP 等路径。v0.34 里 suffix decoding 已经跑在 Model Runner V2 上，不再依赖 Arctic Inference，也可以用插件注册自定义 speculator。<sup><a href="#r9">9</a></sup></p>
+  <p>它改善的是单条请求的 token 间隔，不是“把显存浪费变成吞吐”。显存仍要为 draft 的 KV 留位置。v0.34 会让 draft 的 KV dtype 跟目标模型对齐，FP8 目标就用 FP8 draft cache。<sup><a href="#r9">9</a></sup></p>
+
+  <h3>量化</h3>
+  <p>量化同时缩小权重和（部分方案下的）KV，直接让出空间给更多并发，也降低每步读取的字节数。仓库列出的路径包括 FP8、MXFP8/MXFP4、NVFP4、INT8、INT4、GPTQ、AWQ、GGUF、compressed-tensors、ModelOpt、TorchAO。<sup><a href="#r1">1</a></sup> v0.34 的发布说明里，部分增益已经是“某种量化 kernel 在某种卡上”的数字，例如 4×GB200 上 Step5 NVFP4 MoE decode 最高约 1.95 倍，GLM-5.3-Flash 的 DeepGEMM FP8 MegaMoE 吞吐约 1.6 倍。<sup><a href="#r9">9</a></sup> 这些是特定模型、特定硬件的结果，不能当成所有模型的倍数。</p>
+
+  <h3>四种并行</h3>
+  <table>
+    <thead>
+      <tr><th>并行</th><th>切什么</th><th>什么时候用</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Tensor Parallel (TP)</td><td>每一层的权重切到多卡</td><td>单卡放不下，或想把每卡权重大小降下来，把显存让给 KV。最常用。</td></tr>
+      <tr><td>Pipeline Parallel (PP)</td><td>不同层放到不同卡</td><td>TP 已经加到通信不划算，或模型又深又窄、还要跨机。会增加流水延迟。</td></tr>
+      <tr><td>Expert Parallel (EP)</td><td>MoE 的专家切到不同卡</td><td>DeepSeek、Qwen-MoE、Llama-4 这类。用 <code>enable_expert_parallel</code>，并行度和 TP 一致，MoE 层走 EP。</td></tr>
+      <tr><td>Data Parallel (DP)</td><td>整份模型复制多套，请求分到不同副本</td><td>卡够把模型复制几份、目标是吞吐而不是模型尺寸。MoE 会按 TP×DP 再切专家。</td></tr>
+    </tbody>
+  </table>
+  <p>官方建议的组合顺序可以记成：先用 TP 把模型放进一台机器并留出 KV；还不够再加 PP；MoE 再开 EP；卡多到可以复制模型时用 DP 堆吞吐。<sup><a href="#r7">7</a></sup></p>
+
+  <h3>Prefill / Decode 分离</h3>
+  <p>Chunked prefill 是在一台引擎里把两种计算混进同一步。流量大了以后，另一种做法是拆成两套 vLLM：prefill 实例算 prompt，decode 实例只做生成，中间用 KV connector 把缓存传过去。<sup><a href="#r15">15</a></sup> 官方给出的理由有两条：</p>
+  <ul>
+    <li>TTFT 和 ITL 可以分开调。Prefill 池和 decode 池可以用不同的 TP/PP。</li>
+    <li>尾延迟更好控。混部时，一条正在 decode 的请求会突然被插进来的 prefill 拖慢；拆开之后 decode 侧的 ITL 更干净。Chunked prefill 也能压尾延迟，但 chunk 大小很难一次调对。</li>
+  </ul>
+  <p>2025 年 12 月的大规模服务博文把 async scheduling、dual-batch overlap、PD 分离、FULL_AND_PIECEWISE、默认开启的 DeepGEMM、DeepEP 列成 DeepSeek 风格部署的一组优化，并引用 CoreWeave H200 集群上的社区测试：多机、生产形态下大约 2.2k token/s/GPU，早前大约 1.5k。<sup><a href="#r10">10</a></sup> 这是那次测试的数字，依赖网络、并行度和模型，不是单卡默认值。</p>
+</section>
+
+<section id="now">
+  <h2>2026 年的引擎：v0.34</h2>
+  <p>v0.34.0 于 2026 年 11 月 16 日发布，1061 个提交、412 位贡献者。和面试、调参直接相关的默认值变化如下。<sup><a href="#r9">9</a></sup></p>
+  <table>
+    <thead>
+      <tr><th>变化</th><th>现在的行为</th><th>旧习惯要改的地方</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>默认 block size = 64</td>
+        <td>CUDA 上 <code>--block-size</code> 默认 64。ROCm 的 paged attention 仍是 16。想要旧行为就显式传 16。</td>
+        <td>讲“16 token 一块”时要加版本。64 降低块表长度、提高 kernel 效率，前缀缓存的对齐粒度变粗，最后一块的内部碎片上限变大。</td>
+      </tr>
+      <tr>
+        <td>可扩展 KV Cache 默认开启</td>
+        <td>CUDA / ROCm 上，图捕获和 warmup 之后，用当时真实剩余显存来定 KV 池。示例：H200 上 MiniMax-M3 的缓存从约 433k token 增到约 672k。</td>
+        <td><code>gpu_memory_utilization</code> 在这条路径上默认 1.0。多数情况不必再设 0.9。设低了是在主动把内存从 KV 里拿走。只有和别的进程共享 GPU、统一内存设备、RL 权重更新、某些自带缓冲的 KV connector，才需要留空。</td>
+      </tr>
+      <tr>
+        <td>Model Runner V2</td>
+        <td>GPU runner 只剩 V2。Dual-batch overlap 在 V2 上支持投机解码。</td>
+        <td>旧的 V1 runner 开关会启动失败。</td>
+      </tr>
+      <tr>
+        <td>CUDA 栈</td>
+        <td>自 v0.33.0 起官方 wheel 和镜像是 CUDA 13.0。v0.32.0 是最后一批 CUDA 12.9 产物。</td>
+        <td>驱动要先到 CUDA 13 要求的版本，再升级 vLLM。这是节点迁移，不是只改镜像 tag。</td>
+      </tr>
+    </tbody>
+  </table>
+  <p>可扩展 KV 的代价官方也写了：有些模型在并发 128 时 TPOT 会上升大约 6%–18%，因为缓存更大、并发更高，单步要服务的序列更多。可以用 <code>--gpu-memory-utilization 0.9</code> 或 <code>--no-enable-extensible-kv-cache</code> 退回。<sup><a href="#r9">9</a></sup> 另外，v0.34 带上了 CRIU + cuda-checkpoint 的检查点接口（<code>/checkpoint/prepare</code>、<code>/checkpoint/status</code>、<code>/checkpoint/restore</code>），以及 DP+EP 上故障 rank 的缩容：挂掉的 rank 被移出，专家重新分布，不必整集群重启。<sup><a href="#r9">9</a></sup></p>
+  <div class="callout amber">
+    <p>版本节奏大约两周一个稳定版。v0.29.0 在 2026-09-08，v0.34.0 在 2026-11-16。默认值（block、显存、CUDA、量化 kernel）会变。写部署文档时把 vLLM 版本和 <code>--block-size</code>、<code>max_num_batched_tokens</code> 一起钉死。</p>
+  </div>
+</section>
+
+<section id="choose">
+  <h2>和别的引擎怎么选</h2>
+  <p>下面是职责上的差别，不是一张“谁永远更快”的榜。同一模型、同一并发、同一输出长度下的数字，要以你自己的基准为准。</p>
+  <table>
+    <thead>
+      <tr><th></th><th>vLLM</th><th>SGLang</th><th>TensorRT-LLM</th><th>llama.cpp / Ollama</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>要解决的问题</td>
+        <td>高并发在线服务，模型种类和硬件种类都要多</td>
+        <td>高并发服务，尤其是长共享前缀、多轮、结构化生成</td>
+        <td>在 NVIDIA 上把某一个模型编译到很贴硬件</td>
+        <td>单机、CPU 或消费级 GPU 上把一个模型跑起来</td>
+      </tr>
+      <tr>
+        <td>KV 索引</td>
+        <td>等大 block + 哈希前缀缓存</td>
+        <td>Radix tree，按 token 边界做最长前缀</td>
+        <td>引擎构建时定下的内存计划</td>
+        <td>连续上下文缓冲为主</td>
+      </tr>
+      <tr>
+        <td>强项</td>
+        <td>分页带来的并发、OpenAI API、插件化硬件、社区 kernel</td>
+        <td>不规则前缀、多轮分叉、CPU/GPU 调度重叠</td>
+        <td>固定模型上的延迟和 kernel 融合</td>
+        <td>低 QPS、没有数据中心 GPU、分发简单</td>
+      </tr>
+      <tr>
+        <td>弱项</td>
+        <td>前缀必须按 block 对齐；发布频繁，默认值会变</td>
+        <td>硬件与模型矩阵历史上比 vLLM 窄，追平台要看版本</td>
+        <td>换模型往往要重新构建引擎；硬件基本是 NVIDIA</td>
+        <td>连续批和分页不是设计中心，高并发吞吐上不去</td>
+      </tr>
+    </tbody>
+  </table>
+  <p>和 SGLang 比，两边现在都有 continuous batching、分页 KV、前缀复用、PD 分离和投机解码。面试里还站得住的结构差别是索引：vLLM 是 block 哈希，SGLang 是基数树。树能在任意 token 边界切开一条边；哈希只能复用已经填满的块。block 越大，这个差别越明显。反过来，vLLM 的块池、侵入式 LRU 链表和只追加的 block table，是为了把 Python 开销和 CUDA Graph 的形状稳定性压住。</p>
+  <p>和 TensorRT-LLM 比，vLLM 用编译和图捕获换“换一个 Hugging Face 模型就能 <code>vllm serve</code>”。TRT-LLM 用离线构建换更贴某一块 NVIDIA GPU 的执行计划。团队的 GPU 只有 NVIDIA、模型列表很短、延迟预算很紧时，TRT-LLM 值得单独测。硬件混有 AMD 或需要同一套代码覆盖很多模型时，vLLM 的覆盖面就是理由。</p>
+  <p>请求很少、GPU 大部分时间空着时，vLLM 的连续批和分页没有对象可发挥，卡租还是按小时付。这种负载用更轻的运行时更合适。</p>
+</section>
+
+<section id="interview">
+  <h2>面试口径：V0 和 V1</h2>
+  <p>主动把版本说清楚，比把所有术语堆在“vLLM 很快”里更有用。下面这段可以直接当口述提纲。</p>
+  <div class="callout">
+    <p>vLLM 解决的是服务时 KV Cache 又大又会变长，连续预分配浪费 60% 以上显存，batch 做不起来。PagedAttention 把它切成固定块，用 block table 做逻辑到物理的映射，浪费限制在最后一块，并用引用计数和写时复制共享前缀。Continuous batching 让每个 step 重新组 batch。这是 2023 年的论文层。</p>
+  </div>
+  <p>接着补 V1，避免停在论文：</p>
+  <ul>
+    <li>2025 年起调度器不再区分 prefill 和 decode，每个 step 是一张 <code>request → 本步 token 数</code> 的表，预算是 <code>max_num_batched_tokens</code>。Decode 优先，放不下的 prefill 被切块。Chunked prefill 和前缀缓存默认开。</li>
+    <li>前缀缓存是满块哈希：<code>hash(父哈希, 本块 token, LoRA/图像/salt)</code>。命中率 0% 时官方测到的吞吐损失小于 1%。V0 里这个功能默认关，因为 CPU 开销太大。</li>
+    <li>进程拆成 API Server、EngineCore、每卡一个 Worker。Worker 缓存状态，只接收差量；输入张量持久化。Async scheduler 在 GPU 算第 N 步时排第 N+1 步。V1 相对关闭 multi-step 的 V0，最高约 1.7 倍吞吐，kernel 基本相同，差在 CPU。<sup><a href="#r4">4</a></sup></li>
+    <li>Attention 后端是 FlashAttention、FlashInfer 等，xFormers 那条 V0 路径已经不在当前引擎里。V0 代码在 v0.11.0 删除。</li>
+    <li>2026 年 11 月的默认值：CUDA block size 64，可扩展 KV Cache 开启，<code>gpu_memory_utilization</code> 在这条路径上默认 1.0，GPU 执行只走 Model Runner V2。</li>
+  </ul>
+  <h3>容易被追问的点</h3>
+  <table>
+    <thead>
+      <tr><th>问题</th><th>可以怎么答</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>Block 越大越好吗？</td>
+        <td>Kernel 一次处理更多位置，块表更短；内部碎片上限和前缀对齐粒度也变大。v0.34 选择 64 作为 CUDA 默认，说明在当前硬件上他们更偏向前者。ROCm paged attention 仍是 16。延迟敏感、共享前缀长短不齐时，可以显式改回 16 再测。</td>
+      </tr>
+      <tr>
+        <td>前缀只重了一半个 block 会怎样？</td>
+        <td>整块不算命中，从那一块的开头重算。所以系统提示最好让公共部分落在块边界附近，或者接受这块的重算。</td>
+      </tr>
+      <tr>
+        <td>显存不够时会怎样？</td>
+        <td>抢占牺牲者，释放其 block，进度作废，稍后重算。默认牺牲者是最晚进入 running 的请求。重算可以用前缀缓存接回公共部分。日志里会看到 <code>PreemptionMode.RECOMPUTE</code>。</td>
+      </tr>
+      <tr>
+        <td>为什么 V1 还要重写调度，分页不是已经够了？</td>
+        <td>分页解决的是“内存里能放下多少序列”。GPU 变快之后，单步只有几毫秒，调度、分词、组 tensor、detokenize 变成新的天花板。V1 的 1.7 倍来自这条 CPU 路径，加上把 chunked prefill、前缀缓存和混合 batch 收成一种 token 记账。</td>
+      </tr>
+      <tr>
+        <td>和 FlashAttention 是什么关系？</td>
+        <td>FlashAttention 减少 attention 的 HBM 读写和中间矩阵。PagedAttention 决定 K/V 放在哪些不连续的块里。V1 的混合 batch 需要一个能读 block table 的高性能 attention，所以接 FlashAttention 3、FlashInfer 等，而不是用分页替代它们。</td>
+      </tr>
+    </tbody>
+  </table>
+</section>
+
+<section id="limits">
+  <h2>局限与升级坑</h2>
+  <ul>
+    <li><strong>前缀复用是块对齐的。</strong> 公共前缀差几个 token 就可能整块失效。多轮对话里分叉点不齐时，基数树一类的索引命中更细。vLLM 用 <code>cache_salt</code>、哈希和 LRU 把这个模型做得很稳，粒度仍是 block。</li>
+    <li><strong>抢占会重算。</strong> 正确，但会在高峰把尾延迟打高。只加并发、不看 <code>kv_cache_usage</code> 和抢占计数，吞吐曲线会在某个 QPS 突然变差。</li>
+    <li><strong>单流延迟不是它的主场。</strong> 连续批的收益依赖队列里真有别的请求。一条请求、一张空卡，分页带不来 24 倍。</li>
+    <li><strong>默认值是移动靶。</strong> block 16→64、显存比例 0.9 这一类口口相传的配置、CUDA 12.9 镜像，在 v0.33–v0.34 都变了。升级前要读当次 release 的 “Before you upgrade”。</li>
+    <li><strong>功能矩阵随硬件变。</strong> V1 alpha 时只有 Ampere 及更新的 NVIDIA GPU，投机解码、流水线并行、LoRA 都还缺。<sup><a href="#r4">4</a></sup> 这些后来补上了，但某个后端（ROCm、TPU、CPU）是否支持某一种量化或某一种投机方法，仍要以当前文档为准，不能用 CUDA 路径的默认值套过去。ROCm 的默认 block 就是反例。</li>
+    <li><strong>规模数字要带来源。</strong> 40 万张 GPU、具体公司名单，来自 a16z、vLLM 博文和 CEO 接受采访的转述，不是仓库 README 里的测量值。</li>
+  </ul>
+  <div class="callout green">
+    <p>如果只记三句：KV Cache 按页分配，所以并发上得去；每个 step 按 token 预算重排 batch，所以 GPU 空转少；API、调度、Worker 拆开并且只传差量，所以 CPU 不再吃掉那几毫秒的 forward。其余的量化、图捕获、投机解码和 PD 分离，都是在这三句上面继续减字节、减启动、减步数、减互相拖累。</p>
+  </div>
+</section>
+
+<section id="refs">
+  <h2>来源</h2>
+  <p class="src">页面与发布说明检索于 2026-11-20。性能倍数都带了原始对照和硬件，换模型、换并发之后不能直接沿用。</p>
+  <ol class="refs">
+    <li id="r1">vLLM 仓库 README 与 About。Apache-2.0，约 97.2k stars、25.1k forks；能力列表包含 PagedAttention、continuous batching、量化与多硬件。 <a href="https://github.com/vllm-project/vllm">github.com/vllm-project/vllm</a></li>
+    <li id="r2">Woosuk Kwon 等，<cite>vLLM: Easy, Fast, and Cheap LLM Serving with PagedAttention</cite>，2023-06-20。相对 HuggingFace Transformers 最高约 24 倍吞吐，相对 TGI 最高约 3.5 倍；LLaMA-7B / A10G，LLaMA-13B / A100 40GB，请求长度来自 ShareGPT。 <a href="https://vllm.ai/blog/vllm">vllm.ai/blog/vllm</a></li>
+    <li id="r3">Woosuk Kwon, Zhuohan Li 等，<cite>Efficient Memory Management for Large Language Model Serving with PagedAttention</cite>，SOSP 2023，arXiv:2309.06180。旧系统 KV 有效占用 20.4%–38.2%；相对 FasterTransformer 与 Orca 在相近延迟下 2–4 倍吞吐；块表、引用计数、copy-on-write、迭代级调度。 <a href="https://arxiv.org/abs/2309.06180">arxiv.org/abs/2309.06180</a></li>
+    <li id="r4">vLLM 团队，<cite>vLLM V1: A Major Upgrade to vLLM’s Core Architecture</cite>，2025-01-27。统一 token 调度、默认前缀缓存（0% 命中时吞吐损失 &lt;1%）、Persistent Batch、piecewise CUDA graph、相对无 multi-step 的 V0 最高约 1.7 倍吞吐。 <a href="https://vllm.ai/blog/2025-01-27-v1-alpha-release">vllm.ai/blog/2025-01-27-v1-alpha-release</a></li>
+    <li id="r5">vLLM 文档，<cite>Architecture Overview</cite>。API Server、EngineCore、Worker、DP Coordinator 的进程计数；token 预算调度；FCFS / Priority；RECOMPUTE 抢占；async scheduling。 <a href="https://docs.vllm.ai/en/latest/design/arch_overview/">docs.vllm.ai architecture overview</a></li>
+    <li id="r6">vLLM 文档，<cite>Automatic Prefix Caching</cite>（设计页）。块哈希组成、只缓存满块、双向链表空闲队列、只追加 block table 导致的短暂重复块、<code>cache_salt</code>、默认 SHA-256。 <a href="https://docs.vllm.ai/en/latest/design/prefix_caching/">docs.vllm.ai prefix caching design</a></li>
+    <li id="r7">vLLM 文档，<cite>Optimization and Tuning</cite>。Chunked prefill 的预算调参，TP/PP/EP/DP，<code>-O0</code>–<code>-O3</code>，可扩展 KV 与 <code>gpu_memory_utilization</code>，V1 默认抢占模式 RECOMPUTE。 <a href="https://docs.vllm.ai/en/latest/configuration/optimization/">docs.vllm.ai optimization</a></li>
+    <li id="r8">vLLM v0.11.0 发布说明。V0 引擎代码删除，V1 成为唯一引擎；默认 CUDA Graph 模式改为 FULL_AND_PIECEWISE。 <a href="https://github.com/vllm-project/vllm/releases/tag/v0.11.0">github.com/vllm-project/vllm/releases/tag/v0.11.0</a></li>
+    <li id="r9">vLLM v0.34.0 发布说明，2026-11-16。默认 block size 64；可扩展 KV Cache 默认开启并给出 H200 / MiniMax-M3 的 433k→672k token 例子；Model Runner V1 移除；投机解码与检查点相关条目。 <a href="https://github.com/vllm-project/vllm/releases/tag/v0.34.0">github.com/vllm-project/vllm/releases/tag/v0.34.0</a></li>
+    <li id="r10">vLLM 项目博文稿，<cite>Large-scale serving</cite>，2025-12-17。V0 已在 v0.11.0 移除；生产用户名单；CoreWeave H200 上约 2.2k token/s/GPU 的社区测试。 <a href="https://github.com/vllm-project/vllm-project.github.io/blob/main/_posts/2025-12-17-large-scale-serving.md">vllm-project.github.io large-scale serving</a></li>
+    <li id="r11">Andreessen Horowitz，<cite>Investing in Inferact</cite>，2026-01-22。40 万张以上 GPU、2000 多名贡献者、50 多名核心开发者，以及 Meta、Google、Character.ai。 <a href="https://a16z.com/announcement/investing-in-inferact/">a16z.com/announcement/investing-in-inferact</a></li>
+    <li id="r12">Marina Temkin，<cite>Inference startup Inferact lands $150M to commercialize vLLM</cite>，TechCrunch，2026-01-22。1.5 亿美元种子轮、8 亿美元估值；引述 CEO 关于 Amazon 云与购物应用的话。 <a href="https://techcrunch.com/2026/01/22/inference-startup-inferact-lands-150m-to-commercialize-vllm/">techcrunch.com</a></li>
+    <li id="r13">Inferact，<cite>Introducing Inferact</cite>，2026-01。500 多种模型架构、200 多种加速器、2000 多名贡献者；融资条款与“优化回到开源”的说明。 <a href="https://inferact.ai/news/introducing-inferact-building-the-future-of-ai-inference">inferact.ai</a></li>
+    <li id="r14">vLLM 文档，<cite>Speculative Decoding</cite>。用 draft 提议、目标模型验证，以缩短访存瓶颈下的 token 间隔，并保持采样分布。 <a href="https://docs.vllm.ai/en/latest/features/spec_decode/">docs.vllm.ai spec decode</a></li>
+    <li id="r15">vLLM 文档，<cite>Disaggregated Prefilling</cite>。Prefill 与 decode 分实例，用 connector 传递 KV，以便分开调 TTFT 与 ITL。 <a href="https://docs.vllm.ai/en/latest/features/disagg_prefill/">docs.vllm.ai disaggregated prefilling</a></li>
+  </ol>
+</section>
+
+<footer>
+  调研日期 2026-11-20。仓库状态对应 v0.34.0（2026-11-16）前后的公开文档。文中的倍数都是原作者在特定模型、GPU 和请求分布下的测量，换环境后需要重测。
+</footer>
+</div>
+</body>
+</html>

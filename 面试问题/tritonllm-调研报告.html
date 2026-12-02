@@ -1,0 +1,619 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TritonLLM 调研报告 · toyaix/tritonllm</title>
+<style>
+  :root {
+    --paper: #f3efe6;
+    --paper-2: #fffdf8;
+    --ink: #1c1915;
+    --ink-soft: #4a453c;
+    --line: #d9d1c3;
+    --copper: #9a3412;
+    --copper-soft: #f3e6dc;
+    --pine: #1e4d3a;
+    --pine-soft: #e5f0ea;
+    --gold: #8a6a22;
+    --gold-soft: #f6efd8;
+    --code: #241f1a;
+    --shadow: 0 18px 50px rgba(40, 28, 16, 0.08);
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    color: var(--ink);
+    background:
+      radial-gradient(1200px 500px at 10% -10%, #efe4d2 0%, transparent 55%),
+      radial-gradient(900px 400px at 110% 0%, #e7efe8 0%, transparent 50%),
+      var(--paper);
+    font-family: "Iowan Old Style", "Palatino Linotype", Palatino, "Songti SC", "Noto Serif SC", "Source Han Serif SC", serif;
+    line-height: 1.7;
+    font-size: 17.5px;
+  }
+  a { color: var(--copper); text-decoration-thickness: 1px; text-underline-offset: 3px; }
+  code, .mono { font-family: "IBM Plex Mono", "SF Mono", ui-monospace, Menlo, Consolas, monospace; }
+  .wrap { width: min(1080px, calc(100% - 40px)); margin: 0 auto; }
+  header.hero {
+    padding: 56px 0 28px;
+    border-bottom: 1px solid var(--line);
+  }
+  .kicker {
+    display: flex; gap: 10px; flex-wrap: wrap; align-items: center;
+    font-family: "Avenir Next", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", sans-serif;
+    letter-spacing: 0.08em; text-transform: uppercase; font-size: 12px; color: var(--copper);
+    font-weight: 650;
+  }
+  .pill {
+    border: 1px solid var(--line); background: var(--paper-2); color: var(--ink-soft);
+    border-radius: 999px; padding: 3px 10px; letter-spacing: 0.04em; text-transform: none;
+    font-weight: 550;
+  }
+  h1 {
+    font-size: clamp(36px, 5vw, 58px);
+    line-height: 1.08; letter-spacing: -0.03em; margin: 14px 0 12px; font-weight: 650;
+  }
+  .lede { font-size: 20px; color: var(--ink-soft); max-width: 820px; margin: 0; }
+  .meta {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 28px;
+    font-family: "Avenir Next", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", sans-serif;
+  }
+  .meta div {
+    background: var(--paper-2); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px;
+  }
+  .meta b { display: block; font-size: 13px; color: var(--ink-soft); font-weight: 550; }
+  .meta span { display: block; margin-top: 2px; font-size: 15px; }
+  nav.toc {
+    position: sticky; top: 0; z-index: 5;
+    background: rgba(243, 239, 230, 0.92); backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--line);
+    font-family: "Avenir Next", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", sans-serif;
+  }
+  nav.toc .wrap { display: flex; gap: 16px; overflow-x: auto; padding: 10px 0; font-size: 13.5px; }
+  nav.toc a { color: var(--ink-soft); text-decoration: none; white-space: nowrap; }
+  nav.toc a:hover { color: var(--copper); }
+  main { padding: 28px 0 80px; }
+  section { margin: 42px 0; }
+  h2 {
+    font-size: 30px; letter-spacing: -0.02em; margin: 0 0 12px; line-height: 1.2;
+    padding-top: 8px;
+  }
+  h3 { font-size: 22px; margin: 26px 0 8px; letter-spacing: -0.015em; }
+  h4 { font-size: 18px; margin: 18px 0 6px; }
+  p { margin: 0 0 12px; }
+  ul, ol { margin: 0 0 14px; padding-left: 1.2em; }
+  li { margin: 4px 0; }
+  .card, .callout, table, pre, .grid > div, .flow {
+    background: var(--paper-2);
+  }
+  .callout {
+    border-left: 4px solid var(--copper); border-radius: 0 14px 14px 0;
+    padding: 14px 16px; margin: 16px 0; box-shadow: var(--shadow);
+  }
+  .callout.pine { border-left-color: var(--pine); }
+  .callout.gold { border-left-color: var(--gold); }
+  .callout strong { font-family: "Avenir Next", "PingFang SC", sans-serif; }
+  .grid { display: grid; gap: 14px; }
+  .grid.two { grid-template-columns: 1fr 1fr; }
+  .grid.three { grid-template-columns: 1fr 1fr 1fr; }
+  .grid > div { border: 1px solid var(--line); border-radius: 16px; padding: 16px 16px 12px; box-shadow: var(--shadow); }
+  .grid h3 { margin-top: 0; font-size: 18px; }
+  .tag {
+    display: inline-block; font-family: "Avenir Next", "PingFang SC", sans-serif;
+    font-size: 12px; padding: 2px 8px; border-radius: 999px; background: var(--copper-soft); color: var(--copper);
+    margin-bottom: 8px;
+  }
+  .tag.pine { background: var(--pine-soft); color: var(--pine); }
+  .tag.gold { background: var(--gold-soft); color: var(--gold); }
+  table { width: 100%; border-collapse: collapse; border-radius: 14px; overflow: hidden; box-shadow: var(--shadow); margin: 12px 0 18px; font-size: 15px; }
+  th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th {
+    font-family: "Avenir Next", "PingFang SC", sans-serif;
+    font-size: 13px; letter-spacing: 0.03em; background: #efe8dc; font-weight: 650;
+  }
+  tr:last-child td { border-bottom: 0; }
+  pre {
+    border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; overflow-x: auto;
+    color: var(--code); font-size: 13.5px; line-height: 1.55; box-shadow: var(--shadow);
+  }
+  pre code { font-family: "IBM Plex Mono", "SF Mono", ui-monospace, Menlo, Consolas, monospace; }
+  .flow { border: 1px solid var(--line); border-radius: 18px; padding: 18px; box-shadow: var(--shadow); overflow-x: auto; }
+  .src { font-size: 14px; color: var(--ink-soft); }
+  footer { border-top: 1px solid var(--line); padding: 28px 0 48px; color: var(--ink-soft); font-size: 14.5px; }
+  .sans { font-family: "Avenir Next", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", sans-serif; }
+  @media (max-width: 860px) {
+    .meta, .grid.two, .grid.three { grid-template-columns: 1fr; }
+    body { font-size: 16.5px; }
+    h1 { font-size: 34px; }
+  }
+  @media print {
+    nav.toc { display: none; }
+    body { background: white; }
+    .card, .callout, table, pre, .grid > div, .flow { box-shadow: none; }
+  }
+</style>
+</head>
+<body>
+<header class="hero">
+  <div class="wrap">
+    <div class="kicker">
+      调研报告
+      <span class="pill">2026-11-20</span>
+      <span class="pill">源码核对 + 公开资料</span>
+      <span class="pill">性能数字为作者自述</span>
+    </div>
+    <h1>TritonLLM：用 Triton 把 gpt-oss 的单卡 decode 做快</h1>
+    <p class="lede">这份报告看的是 GitHub 上的 <a href="https://github.com/toyaix/tritonllm">toyaix/tritonllm</a>（pip 包名 <span class="mono">tritonllm</span>，站点 tritonllm.top）。它是一个面向小批量、低延迟的 gpt-oss 推理实现：权重走 MXFP4，算子用 OpenAI Triton 写，热路径用 CUDA Graph 把 kernel 启动开销吃掉，并用 CUBIN 级 runner 做后续调优。</p>
+    <div class="meta">
+      <div><b>仓库</b><span>toyaix/tritonllm</span></div>
+      <div><b>版本 / 协议</b><span>v0.1.1 · MIT</span></div>
+      <div><b>可见状态</b><span>119 star · 6 fork · 2026-07-29 归档只读</span></div>
+      <div><b>作者</b><span>Bob Huang / ToyAIX</span></div>
+    </div>
+  </div>
+</header>
+
+<nav class="toc">
+  <div class="wrap">
+    <a href="#names">三个 Triton</a>
+    <a href="#what">项目是什么</a>
+    <a href="#why">为什么被用</a>
+    <a href="#good">好在哪里</a>
+    <a href="#model">它在跑什么模型</a>
+    <a href="#opt">怎么优化</a>
+    <a href="#impl">怎么实现</a>
+    <a href="#kernels">算子清单</a>
+    <a href="#limits">边界</a>
+    <a href="#talk">怎么讲清楚</a>
+    <a href="#sources">来源</a>
+  </div>
+</nav>
+
+<main>
+<div class="wrap">
+
+<section id="names">
+  <h2>先把三个名字分开</h2>
+  <p>中文技术讨论里 “Triton + LLM” 经常指三件不同的东西。市面上大规模在用的，是下面前两件。本报告的主体是第三件，它把前一件的技术做成了一个可以在 RTX 5090 上跑 gpt-oss 的完整推理程序。</p>
+  <div class="grid three">
+    <div>
+      <span class="tag pine">工业界广泛使用</span>
+      <h3>OpenAI Triton</h3>
+      <p><a href="https://github.com/triton-lang/triton">triton-lang/triton</a>，约 2.06 万 star。它是一门写 GPU kernel 的 Python DSL 和编译器。PyTorch Inductor、vLLM、SGLang、LightLLM、Unsloth 的大量算子都从这里生成。</p>
+    </div>
+    <div>
+      <span class="tag pine">生产服务广泛使用</span>
+      <h3>NVIDIA Triton Inference Server</h3>
+      <p>NVIDIA 的模型服务进程。配合 <a href="https://github.com/NVIDIA/TensorRT-LLM">TensorRT-LLM</a>（约 1.51 万 star）和 <span class="mono">tensorrtllm_backend</span>，是云厂商和企业里常见的 LLM 部署形态。名字里的 Triton 和 OpenAI Triton 不是同一个项目。</p>
+    </div>
+    <div>
+      <span class="tag">本报告对象</span>
+      <h3>TritonLLM</h3>
+      <p><a href="https://github.com/toyaix/tritonllm">toyaix/tritonllm</a>。一个 119 star 的研究型推理栈，2026 年 7 月 29 日被作者归档。值得读的是它的实现路径和优化手法。生产环境里的部署主流是 vLLM、SGLang 和 TensorRT-LLM。</p>
+    </div>
+  </div>
+  <div class="callout">
+    <strong>读这份报告时的判断。</strong>
+    “市面上很多系统在用 Triton” 这句话成立，指的是用 Triton 写或生成 LLM kernel。TritonLLM 这个仓库本身是这条路线在 gpt-oss、RTX 5090（sm120）上的一个完整样板：从权重布局、MoE、attention sink、滑窗，一直到 CUDA Graph 和 CUBIN 回放。
+  </div>
+</section>
+
+<section id="what">
+  <h2>项目是什么</h2>
+  <p>TritonLLM 的自述是：面向小批量的模块化 LLM 推理，以 Triton 算子为核心，关注把算子编译成 CUBIN 之后用 <a href="https://github.com/toyaix/triton-runner">triton-runner</a> 执行。第一个、也是目前唯一的模型目标是 OpenAI 的 gpt-oss。</p>
+  <table>
+    <thead><tr><th>项</th><th>仓库里的事实</th></tr></thead>
+    <tbody>
+      <tr><td>安装</td><td><span class="mono">pip install tritonllm</span>，可选 <span class="mono">tritonllm[runner]</span></td></tr>
+      <tr><td>入口</td><td>命令 <span class="mono">tritonllm</span>，默认从 ModelScope 拉 gpt-oss-20b；<span class="mono">tritonllm 120b</span> 拉 120B</td></tr>
+      <tr><td>推荐环境</td><td>能在 PyTorch 2.10 上跑；作者认为最快的组合是 PyTorch 2.8 + Triton 3.4.0。包本身不钉死 torch / triton 版本</td></tr>
+      <tr><td>显存门槛（README）</td><td>≥ 24 GB 跑 20B；≥ 80 GB 跑 120B</td></tr>
+      <tr><td>GPU</td><td>sm120（5090、RTX PRO 6000）、sm90（H100/H200/H20）、sm80（A100/A800）、sm89（4090/L40）、sm86（3090/A10）</td></tr>
+      <tr><td>默认 JIT</td><td><span class="mono">@triton.jit</span>。设 <span class="mono">TRITON_RUNNER_PROD=1</span> 后，仓库管理的 kernel 改走 <span class="mono">@triton_runner.jit</span></td></tr>
+      <tr><td>上游 MoE kernel</td><td>内嵌 Triton 官方 <span class="mono">triton_kernels</span>，对应提交 <span class="mono">de4376e</span>，Blackwell MX 布局来自 <span class="mono">19ca20f</span></td></tr>
+      <tr><td>代码规模</td><td>主分支约 36 个提交。推理主体在 <span class="mono">tritonllm/gpt_oss/triton/</span>，MoE 原语在 <span class="mono">tritonllm/triton_kernels/</span></td></tr>
+    </tbody>
+  </table>
+  <p>目录可以分成四层：</p>
+  <ul>
+    <li><span class="mono">gpt_oss/triton/model.py</span>：Transformer、KV cache、加载、生成循环、CUDA Graph。</li>
+    <li><span class="mono">gpt_oss/triton/triton_kernels.py</span>：RMSNorm、RoPE、decode 专用 QKV / 输出残差 / unembedding。</li>
+    <li><span class="mono">gpt_oss/triton/attention_tt*.py</span>：带 attention sink 和滑窗的 FlashAttention 式 prefill，以及 decode 专用 attention。</li>
+    <li><span class="mono">gpt_oss/triton/moe.py</span> + <span class="mono">triton_kernels/</span>：MXFP4 量化、routing、grouped GEMM、融合 SwiGLU。</li>
+    <li><span class="mono">expert_cache.py</span>：显存不够时的专家权重 CPU/GPU 缓存。</li>
+    <li><span class="mono">jit_backend.py</span>：在官方 Triton 和 triton-runner 之间切换编译入口。</li>
+  </ul>
+</section>
+
+<section id="why">
+  <h2>为什么这条路线现在被大量使用</h2>
+  <p>TritonLLM 选择 Triton，和 vLLM、SGLang、PyTorch 选择 Triton 是同一组原因。decode 阶段的时间主要花在显存带宽和 kernel 启动上，峰值算力往往吃不满。</p>
+
+  <h3>1. 单 token decode 是访存问题</h3>
+  <p>自回归解码每次只算 1 个 token。Attention 的 Q 只有一行，QKV、输出投影、MoE 专家、词表投影全是 GEMV（矩阵乘向量）。GPU 的 Tensor Core 吃不饱，时间花在从 HBM 把权重读进来。谁能少读字节、少写中间结果、少启动 kernel，谁就更快。</p>
+  <p>gpt-oss 把占参数量大约九成的 MoE 权重做成 MXFP4：每个数 4 bit（E2M1），每 32 个数共享一个 E8M0 的 2 的幂缩放。OpenAI 因此把 120B 压到单张 80 GB 卡、把 20B 压到大约 16 GB。TritonLLM 在此之上继续压的是“读完之后还要启动多少个小 kernel”。</p>
+
+  <h3>2. Triton 把“写一个融合 kernel”的成本打下来了</h3>
+  <p>同样的融合如果用 CUDA 手写，要自己管 shared memory、warp、流水线和每种架构的 MMA 指令。Triton 让程序员按 tile 写：<span class="mono">program_id</span>、<span class="mono">tl.load</span>、<span class="mono">tl.dot</span>、<span class="mono">tl.store</span>，编译器负责向量化、共享内存、软件流水和多架构后端。PyTorch 官方在 2024 年用纯 Triton 跑通 Llama3-8B / Granite-8B 的 FP16 推理，在 H100 上达到 CUDA 主导实现大约 0.76–0.78 倍的单 token 速度，说明这条路已经能接近手写 CUDA，同时保留 Python 级的修改速度。</p>
+
+  <h3>3. 新模型结构出现得比手写 CUDA 库快</h3>
+  <p>gpt-oss 同时带了四件“现成库不一定开箱即有”的东西：attention sink、128 token 滑窗和全注意力交替、带 bias 的 QKV、MXFP4 MoE 加 clamp-SwiGLU。vLLM 在 Hopper 上接 FlashAttention 3，在 Blackwell 上接 FlashInfer，在 AMD 上则改自己的 Triton attention。IBM Research 在 SC 2026 的案例里报告：一套平台无关的 Triton paged attention，在 NVIDIA 和 AMD 的真实服务负载上能对齐厂商专用 kernel，并比已有的可移植 attention 快最多 7 倍。Triton 在这里的角色是可移植的高性能兜底，也是新结构的试验场。</p>
+
+  <h3>4. 编译器已经站在这条路上</h3>
+  <p>PyTorch 2 的 Inductor 默认把能融合的算子生成 Triton。也就是说，即使用户不手写 kernel，训练和推理图里已经在跑 Triton。TritonLLM 做的是同一件事的手动版：把 decode 热路径上 Inductor 融合不到、或者融合得不够贴合 gpt-oss 形状的算子，直接写成专用 kernel。</p>
+
+  <h3>5. 作者用这个仓库证明的具体数字</h3>
+  <div class="callout gold">
+    <strong>这些吞吐是作者在知乎文章里的自述，本报告没有在 GPU 上复测。</strong>
+    硬件是 RTX 5090，驱动 580.76.05，torch 2.10.0，triton 3.4.0。对比对象是作者当时测到的官方实现、vLLM 和 llama.cpp，不是 2026 年 11 月的最新版本。
+  </div>
+  <table>
+    <thead><tr><th>阶段</th><th>作者给出的 gpt-oss-20b decode</th><th>出处</th></tr></thead>
+    <tbody>
+      <tr><td>OpenAI 发布时的参考速度</td><td>约 90 tok/s</td><td>作者对官方实现的转述</td></tr>
+      <tr><td>TritonLLM v0.1.0</td><td>约 136 tok/s。关掉 CUDA Graph 后掉到 19 tok/s，图回放约 7.16 倍</td><td>知乎，2025-09-03</td></tr>
+      <tr><td>去掉手写 RoPE + RMSNorm</td><td>121 tok/s，这两颗 kernel 大约 1.12 倍</td><td>同上</td></tr>
+      <tr><td>去掉 MoE 的 MXFP4 路径</td><td>122 tok/s，大约 1.11 倍</td><td>同上</td></tr>
+      <tr><td>TritonLLM v0.1.1</td><td>274 tok/s。作者称高于当时的 vLLM 196 tok/s 和 llama.cpp 256 tok/s</td><td>知乎，2026-04-11</td></tr>
+      <tr><td>QKV decode split-K</td><td>21 μs → 19 μs；grid 从 80 提到 320，对着 5090 的 170 个 SM</td><td>同上，对应源码 <span class="mono">SPLIT_K = 4</span></td></tr>
+      <tr><td>out + residual</td><td>autotune 加入 <span class="mono">BLOCK_K=256</span> 后 37 μs → 23 μs（−39%）</td><td>同上，源码里这条 autotune 还在</td></tr>
+    </tbody>
+  </table>
+  <p>最大的一跳来自 CUDA Graph，单颗 GEMM 的改动小于这次图回放。这和单 batch decode 的物理事实一致：36 层（120B）或 24 层（20B）里每层有一串只跑几微秒到几十微秒的 kernel，Python 启动开销会盖过算子本身。v0.1.1 的第二跳来自把 decode 形状（query 长度 = 1）单独写 kernel，并做融合和 split-K。</p>
+</section>
+
+<section id="good">
+  <h2>好在哪里</h2>
+  <div class="grid two">
+    <div>
+      <span class="tag">对单卡对话</span>
+      <h3>热路径是按 decode 形状写的</h3>
+      <p>Prefill 用 FlashAttention 式的分块 GEMM。Decode 不用那条 kernel 硬撑，而是 Q 只加载一次、按 KV block 做 online softmax。QKV、RoPE、写 KV cache 合成一次启动；输出投影和残差合成一次启动；贪心采样时词表 GEMV 和 argmax 合成一次启动，不再物化整行 logits。</p>
+    </div>
+    <div>
+      <span class="tag">对消费级显存</span>
+      <h3>MXFP4 一直留到算子里</h3>
+      <p>权重按字节装的是 4 bit。加载时先还原成 BF16 再 <span class="mono">quantize_mx4</span> 回 Triton 的 swizzle 布局，算的时候走官方 <span class="mono">matmul_ogs</span> 的 block-scale GEMM，并融合 SwiGLU。字节数决定 decode 速度，这是主杠杆。</p>
+    </div>
+    <div>
+      <span class="tag">对 5090 这种大芯片</span>
+      <h3>小矩阵用 split-K 填 SM</h3>
+      <p>hidden size 2880、head 数 80 的 GEMV，一个 block 一行输出时只有几十到一百多个 block，填不满 5090。把 K 维切开，让更多 block 并行读同一份激活、不同的权重段，再做一个很小的 reduce。</p>
+    </div>
+    <div>
+      <span class="tag">对显存不够的卡</span>
+      <h3>专家可以放在 CPU</h3>
+      <p>每个 token 只激活 4 个专家。ExpertCache 只搬这 4 个，热层常驻 GPU，被换出的专家进 victim cache，下次用设备内拷贝而不是再走 PCIe。路由和专家 GEMM 各自一张 CUDA Graph，中间插入这次的专家拷贝。</p>
+    </div>
+    <div>
+      <span class="tag">对继续调优</span>
+      <h3>编译产物可以脱离 Python JIT</h3>
+      <p>triton-runner 能从 Python、TTIR、TTGIR、LLVM IR、PTX、CUBIN（AMD 上是 GCN / HSACO）任一阶段启动。调优时可以固定已经好的 CUBIN，避免每次进程重启重新 autotune，也可以在 PTX 层改指令。</p>
+    </div>
+    <div>
+      <span class="tag">对读代码的人</span>
+      <h3>一条前向能顺着读完</h3>
+      <p>没有调度器、没有分页块表、没有多机通信。模型、cache、kernel、生成循环都在一个包里。它适合用来理解“一个 token 在 GPU 上到底发生了什么”，不适合直接拿去接高并发 API。</p>
+    </div>
+  </div>
+</section>
+
+<section id="model">
+  <h2>它在跑什么模型</h2>
+  <p>OpenAI 在 2025 年 8 月 5 日发布 gpt-oss-20b 和 gpt-oss-120b，Apache 2.0，权重原生 MXFP4。TritonLLM 的 <span class="mono">ModelConfig</span> 默认值对齐的是 120B 的形状；真正运行时从 checkpoint 的 <span class="mono">config.json</span> 读，所以 20B 会盖掉层数和专家数。</p>
+  <table>
+    <thead><tr><th></th><th>gpt-oss-20b</th><th>gpt-oss-120b</th></tr></thead>
+    <tbody>
+      <tr><td>总参数 / 每 token 激活</td><td>21B / 3.6B</td><td>117B / 5.1B</td></tr>
+      <tr><td>层数</td><td>24</td><td>36</td></tr>
+      <tr><td>专家</td><td>32 选 4</td><td>128 选 4</td></tr>
+      <tr><td>隐藏维 / 头</td><td colspan="2">代码默认 hidden 2880，64 个 query 头，8 个 KV 头，head dim 64。120B 的公开配置也是这条隐藏维</td></tr>
+      <tr><td>注意力</td><td colspan="2">偶数层滑窗 128，奇数层全注意力；每个头一个可学习 sink</td></tr>
+      <tr><td>位置编码</td><td colspan="2">RoPE + YaRN，因子 32，上下文 128k</td></tr>
+      <tr><td>激活</td><td colspan="2">clamp 过的 SwiGLU，limit 7.0，系数 1.702，gate/up 交错存放</td></tr>
+      <tr><td>词表</td><td colspan="2">201088，o200k_harmony</td></tr>
+      <tr><td>权重体积（公开资料）</td><td>约 12.8–14 GB，官方称 16 GB 可跑</td><td>约 60.8–63 GB，单张 80 GB 卡可跑</td></tr>
+    </tbody>
+  </table>
+  <p>README 把 20B 写成 24 GB、把 120B 写成 80 GB，比权重大小本身更高。源码解释得通：<span class="mono">Checkpoint._get_mxfp4_tensor</span> 先把 MXFP4 解成 BF16（查表 + <span class="mono">ldexp</span>），加载峰值高于最终驻留；随后 <span class="mono">quantize_mx4</span> 再压回 Triton 布局。再加上 BF16 的 attention 权重、KV cache 和运行时缓冲。项目给的是这个实现能跑起来的显存门槛，高于权重文件本身的体积。</p>
+
+  <h3>一层里实际在算什么</h3>
+  <div class="flow">
+    <svg viewBox="0 0 980 168" width="100%" role="img" aria-label="一层 Transformer 的数据流">
+      <style>
+        .b { fill: #fffdf8; stroke: #d9d1c3; }
+        .t { font: 13px "PingFang SC", sans-serif; fill: #1c1915; }
+        .s { font: 11px "IBM Plex Mono", monospace; fill: #4a453c; }
+      </style>
+      <rect class="b" x="8" y="28" width="110" height="64" rx="10"/>
+      <text class="t" x="63" y="56" text-anchor="middle">RMSNorm</text>
+      <text class="s" x="63" y="74" text-anchor="middle">Triton</text>
+      <path d="M118 60 H138" stroke="#9a3412" stroke-width="1.6" marker-end="url(#ar)"/>
+      <rect class="b" x="140" y="18" width="150" height="84" rx="10"/>
+      <text class="t" x="215" y="46" text-anchor="middle">QKV + RoPE</text>
+      <text class="t" x="215" y="66" text-anchor="middle">+ 写 KV</text>
+      <text class="s" x="215" y="84" text-anchor="middle">decode 时一颗</text>
+      <path d="M290 60 H310" stroke="#9a3412" stroke-width="1.6"/>
+      <rect class="b" x="312" y="18" width="150" height="84" rx="10"/>
+      <text class="t" x="387" y="46" text-anchor="middle">Attention</text>
+      <text class="t" x="387" y="66" text-anchor="middle">sink + 滑窗</text>
+      <text class="s" x="387" y="84" text-anchor="middle">prefill / decode 分核</text>
+      <path d="M462 60 H482" stroke="#9a3412" stroke-width="1.6"/>
+      <rect class="b" x="484" y="18" width="150" height="84" rx="10"/>
+      <text class="t" x="559" y="46" text-anchor="middle">Out proj</text>
+      <text class="t" x="559" y="66" text-anchor="middle">+ residual</text>
+      <text class="s" x="559" y="84" text-anchor="middle">decode 融合</text>
+      <path d="M634 60 H654" stroke="#9a3412" stroke-width="1.6"/>
+      <rect class="b" x="656" y="18" width="160" height="84" rx="10"/>
+      <text class="t" x="736" y="42" text-anchor="middle">RMSNorm</text>
+      <text class="t" x="736" y="62" text-anchor="middle">Router top-4</text>
+      <text class="t" x="736" y="82" text-anchor="middle">MXFP4 MoE</text>
+      <path d="M816 60 H836" stroke="#9a3412" stroke-width="1.6"/>
+      <rect class="b" x="838" y="28" width="130" height="64" rx="10"/>
+      <text class="t" x="903" y="56" text-anchor="middle">residual</text>
+      <text class="s" x="903" y="74" text-anchor="middle">in-place add</text>
+      <defs><marker id="ar" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="#9a3412"/></marker></defs>
+      <text class="s" x="8" y="140">最后一层之后再做一次 RMSNorm，然后是词表投影。贪心解码把 argmax 放进这颗 GEMV。</text>
+    </svg>
+  </div>
+</section>
+
+<section id="opt">
+  <h2>怎么优化</h2>
+  <p>优化分层很清楚。越靠上，收益越大，也越不依赖某一条 PTX 指令。</p>
+
+  <h3>第一层：把启动开销从关键路径拿掉</h3>
+  <p><span class="mono">TokenGenerator</span> 默认 <span class="mono">CUDA_GRAPH=1</span>。流程是：</p>
+  <ol>
+    <li>先跑一次 eager forward，迫使 Triton JIT 完成，并把 autotune 的配置定下来。</li>
+    <li>抓两张图。采样图调用 <span class="mono">model(...)</span>，输出 logits。贪心图调用 <span class="mono">forward_greedy</span>，输出 token id。</li>
+    <li>之后每个 decode step 只改 <span class="mono">input_token[0]</span>，然后 <span class="mono">replay()</span>。</li>
+  </ol>
+  <p>图捕获的是 kernel 序列和张量地址，不是张量里的数值。KV cache 和 offset 都是固定地址上的原地更新，所以回放时 cache 会增长。滑窗淘汰发生在两次 replay 之间的主机侧，改的是同一块 cache 内存，下一张图能看见。</p>
+  <p>CPU offload 打开时，全局图关掉。专家编号每个 token 都可能变，数据相关的拷贝不能进一张静态图。替代方案是两张小图：一张只做 gate + routing，一张只做专家 GEMM。中间用 <span class="mono">ensure_experts</span> 把本步选中的专家填进 GPU buffer。</p>
+
+  <h3>第二层：按 prefill 和 decode 拆 kernel</h3>
+  <p><span class="mono">AttentionBlock.forward</span> 看 <span class="mono">n_ctx == 1</span> 且 dtype 是 BF16：</p>
+  <ul>
+    <li>Decode：<span class="mono">qkv_rope_cache_decode_forward</span> → <span class="mono">attention_decode</span> → <span class="mono">out.decode_residual</span>。</li>
+    <li>很短的 prefill（长度 ≤ 8）：走 PyTorch 参考实现，避免 tile 太小反而更慢。</li>
+    <li>更长的 prefill：sm90 及以上走带 TMA 的 <span class="mono">attention_tt_tma</span>，更老的架构走 <span class="mono">attention_tt</span>。两者都是 FlashAttention-2 的分块 online softmax，并加上 sink 和带宽掩码。</li>
+  </ul>
+  <p>Decode attention 的并行轴是头，KV 长度在一个 program 里循环。Q 进寄存器后反复乘 K 的小块。这和 prefill 用 <span class="mono">tl.dot</span> 吃 Tensor Core 是两条路径。单行 Q 用 Tensor Core 的 tile 利用率很低，点积更直接。</p>
+
+  <h3>第三层：融合，减少往返 HBM</h3>
+  <table>
+    <thead><tr><th>融合后的 kernel</th><th>吞掉的步骤</th><th>省下的东西</th></tr></thead>
+    <tbody>
+      <tr><td><span class="mono">rmsnorm_kernel</span></td><td>平方、归约、rsqrt、乘 scale</td><td>一串 elementwise kernel 和中间张量</td></tr>
+      <tr><td><span class="mono">qkv_rope_cache_decode_kernel</span></td><td>QKV GEMV、加 bias、RoPE、写 K/V cache</td><td>QKV 结果不落成完整张量再被下一颗 kernel 读回；K/V 旋转后直接按 cache 布局存储</td></tr>
+      <tr><td><span class="mono">out_residual_decode_kernel</span></td><td>输出投影、bias、残差加</td><td>投影结果直接加回残差流</td></tr>
+      <tr><td><span class="mono">unembedding_decode_argmax_kernel</span></td><td>词表 GEMV + argmax</td><td>贪心时不写 [vocab] 的 logits。词表有 201088 行，这行向量本身就不小</td></tr>
+      <tr><td><span class="mono">matmul_ogs</span> + fused SwiGLU</td><td>专家 W1 GEMM 和激活</td><td>gate/up 的中间激活不写回再读入</td></tr>
+    </tbody>
+  </table>
+  <p>RoPE 在融合 kernel 里是半维旋转：<span class="mono">o1 = q1 * cos - q2 * sin</span>，<span class="mono">o2 = q2 * cos + q1 * sin</span>，位置对 <span class="mono">max_context_length</span> 取模。sin/cos 表按层配置缓存，避免每步重算。</p>
+
+  <h3>第四层：split-K，专门填 SM</h3>
+  <p>QKV decode 在 <span class="mono">hidden_size &gt; 512</span> 时 <span class="mono">SPLIT_K = 4</span>。gpt-oss 的 head 布局是 64 个 Q 头 + 8 个 K 头 + 8 个 V 头 = 80 个 program。batch = 1 时只有 80 个 block。5090 有大约 170 个 SM，80 个 block 会让将近一半的 SM 空着。切成 4 段 K 之后 grid 变成 <span class="mono">(80, 1, 4) = 320</span>，大约两波。每个 block 只累加自己那一段 K，写成 fp32 partial，再由 <span class="mono">qkv_decode_reduce_kernel</span> 相加、加 bias、做 RoPE、写 cache。作者测到 21 μs → 19 μs。</p>
+  <p>输出残差上，作者先试了同样的 split-K，reduce 只有 <span class="mono">cdiv(2880, 128) = 23</span> 个 block，占用率和不切差不多。改成调 <span class="mono">BLOCK_K</span> 之后，37 μs → 23 μs。这段经历被留在了 autotune 列表里：<span class="mono">BLOCK_K</span> 有 128 和 256，<span class="mono">BLOCK_OUT</span> 有 32/64/128，warp 数 4 或 8。结论是：split-K 增加的是“沿输出维切完之后仍然太少的 block”。输出维本身已经够切时，该调的是 K 方向的 tile 和流水深度。</p>
+  <p>Attention decode 的 split-K 看的是 KV 长度。KV ≤ 1024 时一颗 kernel 做完。更长时 <span class="mono">SPLIT_K = min(cdiv(n_kv, 1024), 16)</span>，每个 chunk 输出自己的 <span class="mono">(m, l, acc)</span>，reduce kernel 用 online softmax 的合并公式把它们接起来，最后才加 sink。滑窗层的有效 KV 只有 128，通常走不切分的那条；全注意力层在上下文变长后才会切。</p>
+
+  <h3>第五层：数值格式</h3>
+  <p>MXFP4 的 E2M1 取值就是源码里的这张表：<span class="mono">0, ±0.5, ±1, ±1.5, ±2, ±3, ±4, ±6</span>。两个数打进一个字节的低/高 nibble。缩放是 E8M0：存储值减 127 得到指数，<span class="mono">ldexp</span> 做乘 <span class="mono">2^exp</span>。块长 32。</p>
+  <p><span class="mono">quantize_mx4</span> 调用 Triton 的 <span class="mono">downcast_to_mxfp</span>，再把值布局转成当前 GPU 的 matmul 布局（Blackwell 或 Hopper 的 swizzle），scale 保持 strided。这样 <span class="mono">matmul_ogs</span> 可以按硬件喜欢的方式取 scale，而不是在算子里做通用、慢的索引。</p>
+  <p>Attention 和词表权重默认 BF16。环境变量 <span class="mono">ATTN_FP8=1</span>、<span class="mono">UNEMBED_FP8=1</span> 会把它们做成按行的 FP8 E4M3：每行一个 scale，<span class="mono">scale = amax / 448</span>。这是可选路径，用来再砍 dense GEMV 的读带宽。作者在 v0.1.1 笔记里还提到把 FP4→BF16 的解包换成 PTX 的 <span class="mono">fma.rn.bf16x2</span>（上游 Triton PR 8428），一条指令完成乘加和类型转换。当前树里的加载路径仍是查表 + <span class="mono">ldexp</span>，这条指令级优化更多体现在 runner / 上游 kernel 的演进里。</p>
+
+  <h3>第六层：别在热路径上分配，也别做无谓的同步</h3>
+  <ul>
+    <li><span class="mono">scratch_pool</span> 按形状复用 Q、K、V、logits、partial buffer。Decode 循环里少一次 <span class="mono">empty</span>，就少一次可能触发的缓存分配。</li>
+    <li>Gate / expert bias 预先转成 fp32 并按 tensor version 缓存。routing 要 fp32 logits，但不需要每步都 <span class="mono">.float()</span> 出一块新内存。</li>
+    <li>滑窗用固定的 staging buffer 分段 <span class="mono">copy_</span>，避免每次 <span class="mono">clone()</span>。主机用自己数的 <span class="mono">decode_offset</span> 判断是否已满，避免 <span class="mono">offset.item()</span> 造成 GPU 同步。</li>
+    <li>采样在 temperature &gt; 0 时用 Gumbel-max：<span class="mono">argmax(logits + T * Gumbel(0,1))</span>，省掉 softmax 的 exp 归一化和 multinomial 的串行前缀和。Gumbel 噪声写在预分配的 <span class="mono">_sampling_probs</span> 里。</li>
+    <li>Prefill 只跑到最后一层 RMSNorm，不算词表投影。提示词的最后一个 token 留到第一次 decode，这样 logits 只算一次。</li>
+  </ul>
+
+  <h3>第七层：用缓存换掉 PCIe 往返</h3>
+  <p>ExpertCache 的命中顺序是：</p>
+  <ol>
+    <li>热层：最多尝试常驻 10 层，整层专家留在 GPU，拷贝是 D2D。</li>
+    <li>当前 GPU slot 里已经是这一层这个专家：直接复用。</li>
+    <li>Victim cache 命中：从一块手工管理的 GPU 缓冲里 D2D 恢复。代码注释里把这个带宽写成约 900 GB/s，对照的是再走一遍 CPU。</li>
+    <li>都没有：CPU→GPU，并把被覆盖的旧专家先塞进 victim cache。Victim cache 默认开，最多 120 个 slot，留出大约 2.5 GB 给 kernel 和 KV。</li>
+  </ol>
+  <p>每层真正要搬的是 top-4 个专家。专家总数是 20B 的 32 个或 120B 的 128 个。offload 能成立，是因为每步只搬运被路由选中的那几个。</p>
+</section>
+
+<section id="impl">
+  <h2>怎么实现</h2>
+
+  <h3>编译与启动</h3>
+  <div class="flow">
+    <svg viewBox="0 0 980 118" width="100%" role="img" aria-label="Triton 编译管线">
+      <style>
+        .b { fill:#fffdf8; stroke:#1e4d3a; }
+        .t { font: 13px "PingFang SC", sans-serif; fill:#1c1915; }
+        .s { font: 11px "IBM Plex Mono", monospace; fill:#1e4d3a; }
+      </style>
+      <g>
+        <rect class="b" x="8" y="28" width="120" height="52" rx="10"/><text class="t" x="68" y="50" text-anchor="middle">Python</text><text class="s" x="68" y="68" text-anchor="middle">@triton.jit</text>
+        <rect class="b" x="156" y="28" width="100" height="52" rx="10"/><text class="t" x="206" y="58" text-anchor="middle">TTIR</text>
+        <rect class="b" x="284" y="28" width="110" height="52" rx="10"/><text class="t" x="339" y="58" text-anchor="middle">TTGIR</text>
+        <rect class="b" x="422" y="28" width="110" height="52" rx="10"/><text class="t" x="477" y="58" text-anchor="middle">LLVM IR</text>
+        <rect class="b" x="560" y="28" width="90" height="52" rx="10"/><text class="t" x="605" y="58" text-anchor="middle">PTX</text>
+        <rect class="b" x="678" y="28" width="110" height="52" rx="10"/><text class="t" x="733" y="50" text-anchor="middle">CUBIN</text><text class="s" x="733" y="68" text-anchor="middle">SASS</text>
+        <rect class="b" x="816" y="28" width="150" height="52" rx="10"/><text class="t" x="891" y="50" text-anchor="middle">CUDA Graph</text><text class="s" x="891" y="68" text-anchor="middle">replay</text>
+      </g>
+      <path d="M128 54 H156 M256 54 H284 M394 54 H422 M532 54 H560 M650 54 H678 M788 54 H816" stroke="#1e4d3a" stroke-width="1.5"/>
+      <text class="s" x="8" y="108">triton-runner 可以从上面任意一格重新启动。TRITON_RUNNER_PROD=1 把 jit 装饰器换成 runner 的 jit。</text>
+    </svg>
+  </div>
+  <p><span class="mono">jit_backend.py</span> 在导入时读环境变量。默认把 <span class="mono">triton.jit</span> 保持原样。打开 runner 后，如果没装 <span class="mono">triton-runner&gt;=0.3.5</span>，导入直接失败，不会静默退回。这是为了避免“以为在跑 CUBIN、其实还在 JIT”的假象。</p>
+  <p>Triton 编译器内部大致是：Python AST 变成 Triton IR（TTIR），再变成面向 GPU 的 TTGIR（在这里做 tile、共享内存、流水和布局），然后降到 LLVM IR，NVIDIA 后端出 PTX，汇编成 CUBIN。autotune 会为同一颗 kernel 编译多组 <span class="mono">BLOCK_*</span>、<span class="mono">num_warps</span>、<span class="mono">num_stages</span>，用真实形状选一个，键是 hidden size、头数这类会改变算法的维度。CUDA Graph 抓到的是选完之后的那次启动，所以 warmup 必须发生在 capture 之前。</p>
+
+  <h3>生成循环</h3>
+<pre><code>prompt[:-1]  --prefill-->  KV cache          # 不算词表
+prompt[-1]   --第一个 decode step-->
+loop:
+    若 cache 已满: 主机侧 slide_window（图外）
+    input_token[0] = 上一个 token
+    temperature == 0: greedy_graph.replay() → token id
+    否则:         sampling_graph.replay() → logits → Gumbel-max
+    遇停止符 / 重复模式 / max_tokens 则停</code></pre>
+  <p>Cache 的形状是 <span class="mono">[1, context, n_kv_heads, head_dim]</span>，batch 维写死为 1。这就是 README 说的 mini-batch：优化目标是一条序列的 token/s。把很多请求拼成大 batch 的吞吐，属于 vLLM 那类服务系统。</p>
+
+  <h3>Attention 的数值</h3>
+  <p>Prefill kernel 的文件头写明它扩自 Triton 官方 FlashAttention 教程，对应 FlashAttention-2 的 online softmax。额外两件事：</p>
+  <ul>
+    <li><b>Sink。</b> 每个 query 头有一个学习到的标量。online softmax 的运行最大值 <span class="mono">m_i</span> 用 sink 初始化。循环结束后分母是 <span class="mono">l_i + exp(sink - m_i)</span>。Sink 没有对应的 V，它只占据一部分概率质量，相当于 softmax 里多了一个“什么都不看”的 logit。长上下文和滑窗交替时，这个项让头可以拒绝当前窗口里的所有 key。</li>
+    <li><b>滑窗。</b> 偶数层 <span class="mono">sliding_window = 128</span>，奇数层传 0，表示全注意力。kernel 里 <span class="mono">BANDWIDTH</span> 是编译期常量。位置早于 <span class="mono">query_pos - 128 + 1</span> 的 key 被当成掩码（实现里用 −1e6，避免 −inf 在部分归约里出问题）。</li>
+  </ul>
+  <p>Decode 的在线公式和 prefill 相同，只是 Q 的块高变成 1，QK 用向量点积：</p>
+<pre><code>m_i = sink
+l_i = 0
+acc = 0
+for each KV block in [lo, hi):
+    qk = sum(k * q, axis=dim) * sm_scale
+    m_ij = max(m_i, max(qk))
+    p = exp(qk - m_ij)
+    alpha = exp(m_i - m_ij)
+    acc = acc * alpha + sum(p * v)
+    l_i = l_i * alpha + sum(p)
+    m_i = m_ij
+out = acc / (l_i + exp(sink - m_i))</code></pre>
+  <p>Split-K 时每个分块的 <span class="mono">m_i</span> 从 −1e30 开始，sink 只在 reduce 里进分母。合并两个分块用的是同一套 rescale：<span class="mono">m_new = max(m_a, m_b)</span>，两边的 acc 和 l 各乘 <span class="mono">exp(m - m_new)</span>。这样切 KV 不改变数学结果。</p>
+  <p>GQA 的分组是 8。Decode grid 是 <span class="mono">(n_heads, batch)</span>，kernel 用 <span class="mono">pid // repeat_kv</span> 找到 KV 头，用 <span class="mono">pid % repeat_kv</span> 找到组内的 query 头。8 个 query 头共享同一份 K/V。</p>
+
+  <h3>MoE</h3>
+  <p>一个 token 的 MLP：</p>
+  <ol>
+    <li>RMSNorm 之后的隐藏状态乘 gate 权重 <span class="mono">[hidden, num_experts]</span>，加上 fp32 bias。</li>
+    <li><span class="mono">triton_kernels.routing</span> 做 top-4。gpt-oss 的路由是在选中的专家上再 softmax，专家有自己的 bias。</li>
+    <li>routing 产出 gather / scatter 索引和每个专家的 token 直方图。<span class="mono">matmul_ogs</span> 按专家分组做 GEMM：token 被 gather 到专家槽位，算完再 scatter 回原位置，并乘 gate scale。</li>
+    <li>第一段 GEMM 融合 SwiGLU。权重交错存储（偶数列 gate，奇数列 up），所以 fused activation 要求 <span class="mono">interleaved=True</span>。公式是：gate、up 都 clamp 到 limit 7，<span class="mono">out = silu(gate) * (up + 1)</span>，silu 的系数是 1.702，和普通的 1.0 不同。</li>
+    <li>第二段 GEMM 把专家中间维投回 hidden，scatter 时乘上该专家的路由权重。残差是原地 <span class="mono">x.add_(t)</span>。</li>
+  </ol>
+  <p><span class="mono">MOE_BLOCK_K</span> 环境变量可以在 decode 时临时改 <span class="mono">matmul_ogs</span> 的 <span class="mono">block_k</span> 约束，算完恢复。这是留给调优的口子，默认不设。</p>
+  <p>加载时专家权重会转置（<span class="mono">.mT</span>）再量化，因为 checkpoint 的布局和 kernel 要的 <span class="mono">(expert, K, N)</span> 不一致。Gate 权重同样转置。</p>
+
+  <h3>一条 decode step 的 kernel 序列（GPU 常驻、不开 offload）</h3>
+  <p>下面是逻辑顺序。CUDA Graph 把它们收成一次 replay，主机侧看不到逐个 launch。</p>
+  <table>
+    <thead><tr><th>#</th><th>每层</th><th>实现</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td>Attention RMSNorm</td><td><span class="mono">rmsnorm_kernel</span>，一行一个 program 组，BLOCK 512</td></tr>
+      <tr><td>2</td><td>QKV + RoPE + 写 cache</td><td>hidden&gt;512 时 split-K=4，然后 reduce</td></tr>
+      <tr><td>3</td><td>Decode attention</td><td>每头一个 program；KV 长了再 split-K + online 合并</td></tr>
+      <tr><td>4</td><td>Out + residual</td><td>autotune 的 GEMV，结果直接加回 x</td></tr>
+      <tr><td>5</td><td>MLP RMSNorm</td><td>同上</td></tr>
+      <tr><td>6</td><td>Gate GEMM</td><td>小矩阵，专家数只有 32 或 128</td></tr>
+      <tr><td>7</td><td>Routing</td><td>官方 Triton routing kernel</td></tr>
+      <tr><td>8</td><td>W1 + SwiGLU</td><td><span class="mono">matmul_ogs</span>，MXFP4，融合激活</td></tr>
+      <tr><td>9</td><td>W2 + scatter</td><td><span class="mono">matmul_ogs</span>，乘 gate scale</td></tr>
+      <tr><td>10</td><td>残差</td><td>原地加</td></tr>
+    </tbody>
+  </table>
+  <p>层循环结束后：最终 RMSNorm，然后要么写 logits，要么在 GEMV 内部做分块 argmax（partial max + token id）。</p>
+
+  <h3>和 CUDA Graph 共存时必须守住的不变量</h3>
+  <ul>
+    <li>所有被图捕获的张量地址在回放期间不变。输入 token、cache、权重、scratch 都是预先分配的。</li>
+    <li>图里不能有 CPU 同步，也不能有依赖本步专家编号的分配。所以 offload 的拷贝留在两张图之间。</li>
+    <li>JIT 和 autotune 必须在 capture 前结束。否则图里录进去的是编译过程。计算 kernel 要等 warmup 结束才进图。</li>
+    <li>滑窗会改 cache 内容，但不会改 cache 的地址，因此可以留在图外。</li>
+  </ul>
+</section>
+
+<section id="kernels">
+  <h2>算子清单</h2>
+  <table>
+    <thead><tr><th>文件</th><th>kernel</th><th>角色</th></tr></thead>
+    <tbody>
+      <tr><td rowspan="6"><span class="mono">triton_kernels.py</span></td><td><span class="mono">rmsnorm_kernel</span></td><td>行归约 RMSNorm，fp32 累加</td></tr>
+      <tr><td><span class="mono">rope_kernel</span></td><td>prefill 路径的 Q/K 旋转</td></tr>
+      <tr><td><span class="mono">qkv_decode_*</span> / <span class="mono">qkv_rope_cache_decode_*</span></td><td>decode QKV，可选 FP8 权重、split-K、RoPE、写 cache</td></tr>
+      <tr><td><span class="mono">out_residual_decode_*</span></td><td>输出投影 + 残差，autotune</td></tr>
+      <tr><td><span class="mono">unembedding_decode_*</span></td><td>词表 GEMV，BF16 或按行 FP8</td></tr>
+      <tr><td><span class="mono">unembedding_decode_*argmax*</span></td><td>GEMV 过程中保留分块最大值和下标</td></tr>
+      <tr><td><span class="mono">attention_tt.py</span></td><td><span class="mono">_attn_fwd</span></td><td>prefill，block ptr，<span class="mono">tl.dot</span>，sink，滑窗。sm80/86/89</td></tr>
+      <tr><td><span class="mono">attention_tt_tma.py</span></td><td>TMA 版 prefill</td><td>计算能力 ≥ 9.0 时替换上面那颗，用 TMA 搬运 tile</td></tr>
+      <tr><td><span class="mono">attention_tt_decode.py</span></td><td><span class="mono">_attn_decode_fwd</span> / <span class="mono">_splitk</span> / <span class="mono">_reduce</span></td><td>单 token attention，BLOCK_N=128，4 warps</td></tr>
+      <tr><td><span class="mono">moe.py</span> + <span class="mono">triton_kernels/</span></td><td><span class="mono">routing</span>、<span class="mono">matmul_ogs</span>、<span class="mono">swiglu</span></td><td>官方 MoE 栈：分组、布局、MXFP 数值、融合激活</td></tr>
+      <tr><td><span class="mono">weights.py</span></td><td>主机侧解包</td><td>nibble → LUT → <span class="mono">ldexp</span>，按行分块以免峰值内存翻倍</td></tr>
+    </tbody>
+  </table>
+  <p><span class="mono">attention_tt_decode.py</span> 末尾带了 pytest，对照 <span class="mono">attention_ref</span>，覆盖 batch、KV 长度、sink 滑窗和 split-K。这是正确性的锚点：split-K 和融合只允许改变速度。</p>
+</section>
+
+<section id="limits">
+  <h2>它不做什么</h2>
+  <p>这些边界决定了它和 vLLM / TensorRT-LLM 的分工。</p>
+  <table>
+    <thead><tr><th></th><th>TritonLLM</th><th>vLLM / SGLang / TensorRT-LLM</th></tr></thead>
+    <tbody>
+      <tr><td>并发</td><td>生成器里的 cache batch 维是 1</td><td>continuous batching，很多请求合批</td></tr>
+      <tr><td>KV</td><td>每层一块稠密张量，满了就滑窗拷贝</td><td>PagedAttention，按块分配，前缀缓存</td></tr>
+      <tr><td>并行</td><td>单卡。仓库注释里有 torchrun 的演示痕迹，主路径没有 TP/EP</td><td>张量并行、专家并行、prefill/decode 分离</td></tr>
+      <tr><td>模型</td><td>gpt-oss 这一族</td><td>几十到上百种结构</td></tr>
+      <tr><td>调度</td><td>一个 Python 循环加两张 CUDA Graph</td><td>调度器、chunked prefill、推测解码、前缀缓存</td></tr>
+      <tr><td>服务</td><td>CLI、一个标了 bug 的 Responses API / Streamlit</td><td>OpenAI 兼容服务、多副本、指标</td></tr>
+      <tr><td>维护</td><td>2026-07-29 起归档只读</td><td>持续发版</td></tr>
+    </tbody>
+  </table>
+  <div class="callout pine">
+    <strong>和手写 CUDA 的关系。</strong>
+    Triton 在新结构和多平台上赢的是开发速度和可移植性。在 NVIDIA 旗舰卡、形状固定的大 batch GEMM 上，CUTLASS、cuBLAS、FlashAttention、FlashInfer 经常仍然更快。TritonLLM 的加速主要来自“单序列 decode”这个形状：启动开销、融合、MXFP4 字节数、split-K 占用率。把同样的 kernel 放进 vLLM 的大 batch prefill，排名会变。
+  </div>
+  <p>还有几件读代码时值得记住的实现选择：</p>
+  <ul>
+    <li>20B 官方内存口径约 16 GB，这个仓库写 24 GB。差在加载时的 BF16 展开和运行时缓冲。</li>
+    <li>滑窗淘汰是把后缀拷回 buffer 开头，时间随上下文变长而出现一次尖峰，并且和“真正的注意力滑窗”是两回事。注意力滑窗每层、每步都在 kernel 里用 BANDWIDTH 掩掉旧 token；buffer 滑窗是整块 KV 容量用尽之后的回收。</li>
+    <li>重复 n-gram 停机（<span class="mono">DENSE_REPEAT_PATTERN_STOP</span>）默认关。它是生成质量的护栏，不改变 kernel。</li>
+    <li>Harmony、浏览器工具、Python 工具、apply_patch 来自 gpt-oss 的 agent 接口，走的是 tokenizer 和聊天模板，不走 kernel。</li>
+  </ul>
+</section>
+
+<section id="talk">
+  <h2>如果要在三分钟里讲清楚</h2>
+  <ol>
+    <li>TritonLLM 是 gpt-oss 的单卡、单序列推理程序。市面上大规模部署用的是 vLLM / TensorRT-LLM 加上 NVIDIA Triton Server；它们内部也大量使用 OpenAI Triton 这门语言。</li>
+    <li>Decode 慢，是因为每个 token 都要把专家权重从 HBM 读一遍，而且一层里有很多只跑十几微秒的 kernel。字节数和启动次数比 FLOPs 重要。</li>
+    <li>MXFP4 把 MoE 权重大约压到 4.25 bit/参数，这是第一刀。CUDA Graph 把 19 tok/s 抬到 136 tok/s 这一量级，这是第二刀。Decode 专用融合 kernel 和 split-K 再抬到作者报告的 274 tok/s，这是第三刀。</li>
+    <li>实现上，prefill 是带 sink 和滑窗的 FlashAttention；decode 是 Q 常驻寄存器的 online softmax。QKV、RoPE、写 cache 是一颗 kernel。贪心采样不物化 logits。</li>
+    <li>显存不够时只搬运 top-4 专家，用热层和 victim cache 把 PCIe 换成 D2D，并用两张 CUDA Graph 把“数据相关的拷贝”夹在中间。</li>
+    <li>它归档之后仍然值得读，因为优化清单和 vLLM 的 Triton attention、官方 <span class="mono">triton_kernels</span> MoE 是同一套思想，只是范围收成了一个能逐行读完的模型。</li>
+  </ol>
+</section>
+
+<section id="sources">
+  <h2>来源与核对方式</h2>
+  <p>源码于 2026-11-20 从 <span class="mono">main</span> 的 raw 文件核对，包括 <span class="mono">model.py</span>、<span class="mono">triton_kernels.py</span>、<span class="mono">attention_tt.py</span>、<span class="mono">attention_tt_decode.py</span>、<span class="mono">moe.py</span>、<span class="mono">weights.py</span>、<span class="mono">expert_cache.py</span>、<span class="mono">jit_backend.py</span>、<span class="mono">pyproject.toml</span> 和中英文 README。仓库元数据来自 GitHub 页面与 API：119 star、6 fork、v0.1.1、MIT、2026-07-29 归档。</p>
+  <ul>
+    <li>仓库：<a href="https://github.com/toyaix/tritonllm">github.com/toyaix/tritonllm</a></li>
+    <li>Runner：<a href="https://github.com/toyaix/triton-runner">github.com/toyaix/triton-runner</a></li>
+    <li>作者笔记（性能数字的原始出处，页面索引于搜索结果，本报告未逐段重抓全文）：<a href="https://zhuanlan.zhihu.com/p/1946682230614254751">TritonLLM v0.1.0</a>，<a href="https://zhuanlan.zhihu.com/p/2026354265170397100">TritonLLM v0.1.1</a></li>
+    <li>OpenAI 模型说明：<a href="https://openai.com/index/introducing-gpt-oss/">Introducing gpt-oss</a></li>
+    <li>vLLM 对 gpt-oss 的实现说明：<a href="https://vllm.ai/blog/gpt-oss">vLLM Now Supports gpt-oss</a></li>
+    <li>Triton 编译器：<a href="https://github.com/triton-lang/triton">triton-lang/triton</a>，论文 <span class="sans">Triton: An Intermediate Language and Compiler for Tiled Neural Network Computations</span>（MAPL 2019）</li>
+    <li>PyTorch 纯 Triton 推理：<a href="https://pytorch.org/blog/cuda-free-inference-for-llms/">CUDA-Free Inference for LLMs</a>（2024-09）</li>
+    <li>可移植 paged attention：IBM Research，<span class="sans">Triton Attention Backend</span>，SC 2026 workshop 论文</li>
+    <li>FlashAttention-2：Tri Dao 等，Triton 官方教程 <span class="mono">06-fused-attention</span> 是 prefill kernel 的直接上游</li>
+    <li>生产服务栈：<a href="https://github.com/NVIDIA/TensorRT-LLM">NVIDIA/TensorRT-LLM</a>，<a href="https://github.com/triton-inference-server/tensorrtllm_backend">triton-inference-server/tensorrtllm_backend</a></li>
+  </ul>
+  <div class="callout">
+    <strong>没有做的事。</strong>
+    没有在本机编译或跑 <span class="mono">bench_chat.py</span>，因此 90 / 136 / 196 / 256 / 274 tok/s 和微秒级 kernel 时间都只代表作者当时的环境。源码里的算法、开关、grid 形状和 autotune 列表是直接核对过的。
+  </div>
+</section>
+
+</div>
+</main>
+<footer>
+  <div class="wrap">
+    报告文件：tritonllm-调研报告.html · 对象仓库 toyaix/tritonllm @ main · 整理日期 2026-11-20
+  </div>
+</footer>
+</body>
+</html>
